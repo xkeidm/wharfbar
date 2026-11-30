@@ -53,10 +53,13 @@
                PopupAnimation="None"
                Placement="Top">
             <Border x:Name="SurfaceFlyoutCard"
-                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                    Background="{DynamicResource ApplicationBackgroundBrush}"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                    BorderThickness="1"
                     CornerRadius="8"
                     Padding="8"
-                    MaxWidth="800">
+                    MaxWidth="800"
+                    SnapsToDevicePixels="True">
                 <StackPanel x:Name="SurfaceFlyoutBody" />
             </Border>
         </Popup>

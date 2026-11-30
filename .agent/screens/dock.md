@@ -102,7 +102,10 @@ repeats the file name, the application segment of the window title is used
 is 25 DIP and scales with DPI. The system tooltip is switched off for the hovered running app before the
 card timer starts (system balloon 250 ms, hover card 220 ms): closing it once the card is open is too late,
 the queued balloon lands over the card. It comes back when the card closes or the card never opened.
-The card has no frame and no top light line. The card shows the app icon + name (single window) or a
+The card is an opaque theme surface (`ApplicationBackgroundBrush`) with a 1 DIP
+`ControlStrokeColorDefaultBrush` frame and an 8 DIP radius — it never lets the wallpaper behind show
+through (the old translucent `ControlFillColorSecondaryBrush` fill washed out in light theme). The card
+shows the app icon + name (single window) or a
 titled list (2+ windows) - it draws no screen previews (removed 2026-11-26). A row title drops the
 ` - <app name>` suffix Windows appends when it repeats the header (`DockHoverCard.ShortenWindowTitle`):
 `Belgeler - Dosya Gezgini` under the `Dosya Gezgini` header reads `Belgeler`, so the rows show the

@@ -20,9 +20,14 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
   keeps the names; switching tabs swaps the glyph, and opening/closing morphs the width and padding
   through the shared pill animation (`IslandHub.Glyph` / `DisplayName`, unit tested). A click on the
   pill still collapses the island.
-- **The dock plate is less transparent.** The `tint` backdrop's default opacity moves 40 % → 65 %
-  (`TopBarBackgroundModes.DefaultOpacity`): the wallpaper now shows through at ~35 % instead of
-  ~60 %. Settings → Dock keeps the per-user opacity slider.
+
+### Fixed
+
+- **The dock's window card no longer mixes with the background.** The card used the translucent
+  `ControlFillColorSecondaryBrush`, so the wallpaper bled through it and a light card over a busy
+  background turned muddy; it is now an opaque theme surface (`ApplicationBackgroundBrush`) with a
+  1 DIP `ControlStrokeColorDefaultBrush` frame, so the window list stays readable over any
+  wallpaper in both themes.
 
 ## [1.0.0-beta.9] — 2026-11-30
 

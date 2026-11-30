@@ -28,7 +28,7 @@ Opens from: top bar logo → `WharfBar Settings` (or the tray menu). WPF-UI
   drag the `⋮⋮` grip to reorder
 - **`Auto-hide`** toggle (config `dock.autoHide`)
 - **`Icon size`** slider 16–36 DIP (config `dock.iconSize`; default 24). The old default of 28 is pulled to 24 on load.
-- **`Background`** ComboBox (config `dock.backgroundMode`: `mica` / `transparent` / `tint`; independent of the top bar) + **`Opacity`** 0–100 (only `tint`, config `dock.tintOpacity`, default 65). A Mica ↔ transparent/tint transition recreates the dock window. The old `dock.surface` (`mica`/`acrylic`) becomes `mica` on load.
+- **`Background`** ComboBox (config `dock.backgroundMode`: `mica` / `transparent` / `tint`; independent of the top bar) + **`Opacity`** 0–100 (only `tint`, config `dock.tintOpacity`, default 40). A Mica ↔ transparent/tint transition recreates the dock window. The old `dock.surface` (`mica`/`acrylic`) becomes `mica` on load.
 - **`Position`** ComboBox (config `dock.position`: `Left` / `Center` / `Right`; bottom edge only)
 - **`Show running apps`** toggle (config `dock.showRunningApps`; while `false` the unpinned
   running apps on the right are not produced at all)
