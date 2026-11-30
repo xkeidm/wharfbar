@@ -1,0 +1,648 @@
+<Page x:Class="WharfBeing.Views.Pages.SettingsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="Ayarlar"
+      Background="Transparent"
+      ScrollViewer.CanContentScroll="False">
+
+    <Page.Resources>
+        <Style x:Key="SettingTitle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource AppTextFontFamily}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="SettingDescription" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource AppTextFontFamily}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+
+        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsClearArmed}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ControlFillColorTertiaryBrush}" />
+                    <Setter Property="BorderThickness" Value="2" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="OptionLabelTemplate">
+            <TextBlock Text="{Binding Label}" FontSize="12" VerticalAlignment="Center" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="StatusMessageTemplate">
+            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <ui:SymbolIcon Symbol="{Binding Symbol}" FontSize="12" Margin="0,1,0,0"
+                               VerticalAlignment="Top" Foreground="{Binding Brush}" />
+                <TextBlock Text="{Binding Text}" FontSize="11.5" Margin="6,0,0,0"
+                           TextWrapping="Wrap" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer Style="{StaticResource ScrollPage}">
+        <StackPanel MaxWidth="1180">
+
+            <!-- ============================================================ header -->
+            <Grid Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Ayarlar" />
+                    <TextBlock Style="{StaticResource PageSubtitle}" Margin="0,2,0,0"
+                               Text="WharfBeing'i kendine göre ayarla. Her değişiklik anında kaydedilir." />
+                </StackPanel>
+                <Border Grid.Column="1" Style="{StaticResource ChipBorder}" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="12"
+                                       Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <TextBlock Text="Anında kaydedilir" Style="{StaticResource ChipText}" Margin="5,0,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ============================================================ 1. Genel -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Genel" Margin="0,0,0,10" />
+            <Border Style="{StaticResource CardCompact}">
+                <StackPanel>
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Rocket24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Windows ile başlat" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Oturum açtığında WharfBeing arka planda kendiliğinden başlar." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding StartWithWindows, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Laptop24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Simge durumunda başlat" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Açıldığında pencere yerine doğrudan sistem tepsisine yerleşir." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding StartMinimized, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Pin24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Tepsi simgesi" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Sistem tepsisindeki simgeyi gösterir. Değişiklik uygulamayı yeniden başlattığında etkin olur." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding ShowTrayIcon, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Pause24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Takibi duraklat" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Açıkken WharfBeing hiçbir uygulamayı kaydetmez; kapalıyken takip normal çalışır." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding IsTrackingPaused, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Clock24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Boşta sayılma süresi" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Bu süre boyunca fare ve klavye sessiz kalırsa zaman sayılmaz." />
+                        </StackPanel>
+                        <ComboBox Grid.Column="2" Width="168" VerticalAlignment="Center" FontSize="12.5"
+                                  FontFamily="{DynamicResource AppTextFontFamily}"
+                                  ItemsSource="{Binding IdleThresholdOptions}"
+                                  SelectedValuePath="Value"
+                                  SelectedValue="{Binding IdleThresholdSeconds, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource OptionLabelTemplate}" />
+                    </Grid>
+
+                </StackPanel>
+            </Border>
+
+            <!-- ============================================================ 2. Görünüm -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Görünüm" Margin="0,22,0,10" />
+            <Border Style="{StaticResource CardCompact}">
+                <StackPanel>
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Tema" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Sistem temasını izle ya da açık ve koyu temadan birini seç." />
+                        </StackPanel>
+                        <ComboBox Grid.Column="2" Width="168" VerticalAlignment="Center" FontSize="12.5"
+                                  FontFamily="{DynamicResource AppTextFontFamily}"
+                                  ItemsSource="{Binding ThemeOptions}"
+                                  SelectedValuePath="Key"
+                                  SelectedValue="{Binding Theme, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource OptionLabelTemplate}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Sparkle24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Vurgu rengi" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Windows vurgu rengini kullan ya da aşağıdan kendi rengini seç." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         FontSize="12.5"
+                                         Content="Sistem rengini kullan"
+                                         IsChecked="{Binding UseSystemAccent, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Margin="0,4" Visibility="{Binding ShowAccentPresets, Converter={StaticResource BoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Top">
+                            <ui:SymbolIcon Symbol="Star24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Hazır renkler" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Bir renk seçtiğinde vurgu rengi anında uygulanır." />
+                            <ItemsControl ItemsSource="{Binding AccentPresets}" Margin="0,10,0,2">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Width="34" Height="34" Margin="0,0,4,0"
+                                              Background="Transparent" ToolTip="{Binding Name}">
+                                            <Border Width="32" Height="32" CornerRadius="16" BorderThickness="2"
+                                                    BorderBrush="{Binding Brush}"
+                                                    Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}" />
+                                            <Border Width="26" Height="26" CornerRadius="13"
+                                                    Background="{Binding Brush}"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    Cursor="Hand"
+                                                    MouseLeftButtonUp="OnAccentSwatchMouseLeftButtonUp" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+
+                </StackPanel>
+            </Border>
+
+            <!-- ============================================================ 3. Bildirimler ve özet -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Bildirimler ve özet" Margin="0,22,0,10" />
+            <Border Style="{StaticResource CardCompact}">
+                <StackPanel>
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Warning24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Sınır bildirimleri" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Günlük sınıra yaklaştığında ve sınırı aştığında haber verir." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding LimitNotificationsEnabled, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Shield24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Nazik engel ekranı" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Bir sınır aşıldığında tam ekran, sade bir blok gösterir; suçlayıcı değildir." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding ShieldEnabled, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="ClockAlarm24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Mola hatırlatıcı" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Uzun oturumlarda kalkıp gözlerini dinlendirmen için nazik bir hatırlatma." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding BreakReminderEnabled, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="History24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Hatırlatma aralığı" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="İki mola hatırlatması arasındaki süre." />
+                        </StackPanel>
+                        <ComboBox Grid.Column="2" Width="168" VerticalAlignment="Center" FontSize="12.5"
+                                  FontFamily="{DynamicResource AppTextFontFamily}"
+                                  IsEnabled="{Binding BreakIntervalEnabled}"
+                                  ItemsSource="{Binding BreakIntervalOptions}"
+                                  SelectedValuePath="Value"
+                                  SelectedValue="{Binding BreakIntervalMinutes, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource OptionLabelTemplate}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="CalendarLtr24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Haftalık özet bildirimi" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Haftanın son günü akşam saatlerinde haftalık rapor için kısa bir hatırlatma gönderir." />
+                        </StackPanel>
+                        <ui:ToggleSwitch Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding WeeklySummaryEnabled, Mode=TwoWay}" />
+                    </Grid>
+
+                </StackPanel>
+            </Border>
+
+            <!-- ============================================================ 4. Veri ve gizlilik -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Veri ve gizlilik" Margin="0,22,0,10" />
+            <Border Style="{StaticResource CardCompact}">
+                <StackPanel>
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="History24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Veri saklama" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Bu süreden eski kayıtlar düzenli bakımda otomatik silinir." />
+                        </StackPanel>
+                        <ComboBox Grid.Column="2" Width="168" VerticalAlignment="Center" FontSize="12.5"
+                                  FontFamily="{DynamicResource AppTextFontFamily}"
+                                  ItemsSource="{Binding RetentionOptions}"
+                                  SelectedValuePath="Value"
+                                  SelectedValue="{Binding RetentionDays, Mode=TwoWay}"
+                                  ItemTemplate="{StaticResource OptionLabelTemplate}" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <Grid Margin="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="DataBarVertical24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource SettingTitle}" Text="Kayıt boyutu" />
+                            <TextBlock Style="{StaticResource SettingDescription}"
+                                       Text="Veritabanındaki kullanım dilimleri ve veri klasörü." />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                    MaxWidth="320">
+                            <TextBlock Text="{Binding RowCountText}" FontSize="12.5" FontWeight="SemiBold"
+                                       HorizontalAlignment="Right" />
+                            <TextBlock Text="{Binding DataPathText}" Style="{StaticResource TertiaryText}"
+                                       HorizontalAlignment="Right" MaxWidth="320"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding DataPathText}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <StackPanel>
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                    VerticalAlignment="Center">
+                                <ui:SymbolIcon Symbol="ArrowExport24" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource SettingTitle}" Text="Verileri dışa aktar" />
+                                <TextBlock Style="{StaticResource SettingDescription}"
+                                           Text="Dosyalar Belgeler\WharfBeing klasörüne yazılır; hiçbir yere gönderilmez." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource SecondaryButton}" Content="CSV indir"
+                                        Command="{Binding ExportCsvCommand}" />
+                                <Button Style="{StaticResource SecondaryButton}" Content="JSON özet"
+                                        Command="{Binding ExportJsonCommand}" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding ExportMessages}" Margin="44,8,0,0"
+                                      ItemTemplate="{StaticResource StatusMessageTemplate}" />
+                    </StackPanel>
+
+                    <Border Style="{StaticResource Divider}" Margin="0,8" />
+
+                    <StackPanel>
+                        <Grid Margin="0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,12,0"
+                                    VerticalAlignment="Center">
+                                <ui:SymbolIcon Symbol="Delete24" FontSize="15"
+                                               Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource SettingTitle}" Text="Tüm verileri sil" />
+                                <TextBlock Style="{StaticResource SettingDescription}"
+                                           Text="Kullanım geçmişi, olay kayıtları ve odak seansları kalıcı olarak silinir. Bu işlem geri alınamaz." />
+                            </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource DangerButton}"
+                                    Content="{Binding ClearDataButtonText}"
+                                    Command="{Binding ClearDataCommand}" VerticalAlignment="Center" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding ClearMessages}" Margin="44,8,0,0"
+                                      ItemTemplate="{StaticResource StatusMessageTemplate}" />
+                    </StackPanel>
+
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardCompact}" Margin="0,12,0,0">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <ui:SymbolIcon Symbol="EyeOff24" FontSize="15"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Hariç tutulan uygulamalar"
+                                   Margin="8,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource CardBody}"
+                               Text="Bu uygulamaların kullanımı hiç kaydedilmez. Uygulamalar sayfasından ekleyebilirsin." />
+
+                    <StackPanel Margin="0,14,0,4" HorizontalAlignment="Center"
+                                Visibility="{Binding HasExcludedApps, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
+                        <Border Style="{StaticResource IconTile}" HorizontalAlignment="Center">
+                            <ui:SymbolIcon Symbol="EyeOff24" FontSize="16"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        </Border>
+                        <TextBlock Text="Hariç tutulan uygulama yok" Style="{StaticResource EmptyTitle}"
+                                   Margin="0,10,0,0" />
+                        <TextBlock Text="Uygulamalar sayfasından bir uygulamayı hariç tuttuğunda burada listelenir."
+                                   Style="{StaticResource EmptyBody}" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding ExcludedApps}" Margin="0,4,0,0"
+                                  Visibility="{Binding HasExcludedApps, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Style="{StaticResource IconTileSmall}" Margin="0,0,10,0"
+                                            VerticalAlignment="Center">
+                                        <ui:SymbolIcon Symbol="EyeOff24" FontSize="14"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="Medium"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="Kullanımı kaydedilmiyor" Style="{StaticResource TertiaryText}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Style="{StaticResource IconButton}"
+                                            ToolTip="Hariç tutmayı kaldır"
+                                            Command="{Binding DataContext.RemoveExcludedAppCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}">
+                                        <ui:SymbolIcon Symbol="Delete24" FontSize="14" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- ============================================================ 5. Kısayollar -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Kısayollar" Margin="0,22,0,10" />
+            <Border Style="{StaticResource CardCompact}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <ui:SymbolIcon Symbol="Keyboard24" FontSize="15"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Klavye kısayolları"
+                                   Margin="8,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource CardBody}"
+                               Text="Bu kısayollar her sayfada çalışır." />
+                    <ItemsControl ItemsSource="{Binding ShortcutRows}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Description}" FontSize="12.5"
+                                               VerticalAlignment="Center" Margin="0,0,16,0" />
+                                    <Border Grid.Column="1" Style="{StaticResource SoftPill}" Padding="10,3">
+                                        <TextBlock Text="{Binding Keys}" FontFamily="Consolas" FontSize="11"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- ============================================================ 6. Hakkında -->
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Hakkında" Margin="0,22,0,10" />
+            <Border Style="{StaticResource CardCompact}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Width="52" Height="52" CornerRadius="12"
+                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            VerticalAlignment="Top">
+                        <Image Source="pack://application:,,,/Assets/WharfBeing.png" Width="36" Height="36"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                        <TextBlock Text="WharfBeing" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding VersionText}" Style="{StaticResource CaptionText}" Margin="0,1,0,0" />
+
+                        <TextBlock Style="{StaticResource CardBody}" Margin="0,10,0,0"
+                                   Text="Windows 11 görünümünde, sakin bir dijital denge uygulaması. Ekran süresini arka planda hafifçe izler, uygulama bazlı sınırlar ve odak seanslarıyla dikkatini korumana yardım eder." />
+
+                        <Border Style="{StaticResource CardFlat}" Margin="0,12,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:SymbolIcon Grid.Column="0" Symbol="LockClosed24" FontSize="14"
+                                               Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                               VerticalAlignment="Top" Margin="0,1,8,0" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource TertiaryText}"
+                                           TextWrapping="Wrap"
+                                           Text="Tüm veriler yalnızca bu bilgisayarda saklanır; hiçbir veri dışarı gönderilmez." />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>
