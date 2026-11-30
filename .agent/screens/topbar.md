@@ -81,15 +81,30 @@ leaves text, and there is no fake frame.
 
 **Motion:** the pill width morphs between idle, music, meter, and satellite states (quintic ease-out on grow, cubic on shrink, 140–260 ms); a face swap dips and restores content opacity and pops the glyph; satellites scale/fade in and out; hover lifts the fill, press scales the pill to 0.97 (80 ms, cubic) and release springs back (`PressOut` 220 ms `BackEase`), a focused pill shows the accent ring, and a hovered satellite gets a subtle fill. With system animations off (`SystemParameters.ClientAreaAnimation`) every transition is instant. Nothing animates while the pill is idle.
 
-**Open panel — icon-only pill:** while the island popup is open the joined pill collapses to the **active
-tab's glyph** and carries no caption, title, meter, cover or satellites (`IslandHub.Glyph(tab)` /
-`IslandHub.DisplayName(tab)`; 44 DIP wide with 12 DIP horizontal padding, the closed pill's 108 DIP
-style `MinWidth` is lifted for the open state). The panel's own tab strip names the tabs, so the
-joined pill reads as the panel's compact handle; a click on it still collapses the island. Switching
-tabs while open swaps the glyph with a short content dip, and opening/closing morphs the width and
-padding through the shared `AnimatePillWidth` pipeline (reduced-motion gated), so the pill glides into
-and out of the panel instead of snapping. Tooltips stay suppressed while joined; the automation name
-is the tab's localized name.
+**Open panel — detached control capsule:** while the island popup is open the pill **detaches** from
+the panel: a standalone capsule with the **active tab's glyph** plus a collapse chevron
+(`IslandOpenChevron`, `IslandHub.Glyph` / `DisplayName`), 66 DIP wide with 10 DIP horizontal padding
+(the closed pill's 108 DIP style `MinWidth` is lifted for the open state), floating 8 DIP above the
+panel (`IslandDetachedGapDip`). The panel is therefore its own plain rounded surface
+(`IslandSilhouette.BuildPanel` — no fillets, no notch) and the popup opens at `VerticalOffset=-2`
+(panel top = pill bottom + 8) instead of the joined `-12`. Hovering the capsule turns the chevron half
+a circle (instant with `ClientAreaAnimation` off); a click still collapses the island. Opening/closing
+morphs the width and padding through the shared `AnimatePillWidth` pipeline (reduced-motion gated).
+Tooltips stay suppressed while the panel is open; the automation name is the tab's localized name.
+
+**Hub tab layouts (`island.hubLayout`):** the tabs are icon-only in both layouts — the name lives in
+the tooltip and the automation name — so all eight tabs fit; the old labeled strip clipped the last one.
+`segmented` (default) puts them in a rounded segmented control above the body with a sliding accent
+underline under the active tab; `rail` moves them to a 54 DIP vertical icon rail on the left and widens
+the panel to 560 DIP (the active item gets the accent ring); the body column is otherwise unchanged.
+Settings → Island (`Sekme düzeni`) picks the layout and the panel applies it on the next open
+(`IslandFlyout.ApplyHubLayout` re-hosts the same buttons).
+
+**Keyboard:** `Ctrl+Alt+Space` (global) opens the island pinned with the panel ready for typing (or
+closes it). While open: `Ctrl+Tab` / `Ctrl+Shift+Tab` cycles the visible tabs
+(`IslandFlyout.CycleHubTab`), `Ctrl+1`–`Ctrl+8` jumps to the Nth (`SelectHubTab`), `Ctrl+F` focuses
+the clipboard search; the clipboard list keeps arrows/`Enter`/`Delete`, `Esc` closes. A dim hint line
+at the panel bottom lists the main shortcuts (`Island_ShortcutHint`).
 
 **Drag target (primary pill only):** while a `FileDrop` drag hovers the pill, the drag chrome takes over:
 the glyph becomes the drop arrow (`E73E`), the caption becomes the localized drop badge

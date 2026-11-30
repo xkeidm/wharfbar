@@ -711,6 +711,11 @@ File copies on disk are not deleted; you need to remove them separately with “
   <data name="Island_Clipboard" xml:space="preserve"><value>Clipboard</value></data>
   <data name="Island_ClipboardAndDrops" xml:space="preserve"><value>Clipboard and dropped files</value></data>
   <data name="Island_DragBadge" xml:space="preserve"><value>Drop → shelf</value></data>
+  <data name="Island_ShortcutHint" xml:space="preserve"><value>Ctrl+Tab switches tabs · Ctrl+1–8 jumps to a tab · Ctrl+F searches · Esc closes</value></data>
+  <data name="IslandPage_HubLayoutTitle" xml:space="preserve"><value>Tab layout</value></data>
+  <data name="IslandPage_HubLayoutDescription" xml:space="preserve"><value>Icon-only tabs: a segmented row above the panel body, or a vertical rail on its left. Applies the next time the island opens.</value></data>
+  <data name="IslandPage_HubLayoutSegmented" xml:space="preserve"><value>Segmented row</value></data>
+  <data name="IslandPage_HubLayoutRail" xml:space="preserve"><value>Left rail</value></data>
   <data name="Island_Music" xml:space="preserve"><value>Music</value></data>
   <data name="Island_NowPlaying" xml:space="preserve"><value>Now playing</value></data>
   <data name="Island_BackToMusic" xml:space="preserve"><value>Back to music</value></data>

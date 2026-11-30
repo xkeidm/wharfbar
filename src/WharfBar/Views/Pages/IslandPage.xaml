@@ -119,6 +119,34 @@
                 </Grid>
             </Border>
 
+            <!-- Open-panel tab presentation: icon-only segmented row (default) or a left icon rail. -->
+            <Border Style="{StaticResource PowerToysCard}" Margin="0,8,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ui:SymbolIcon Grid.Column="0" Symbol="Apps24" FontSize="20"
+                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,16,0" />
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="{x:Static res:Strings.IslandPage_HubLayoutTitle}" FontSize="14" FontWeight="Medium" />
+                        <TextBlock Text="{x:Static res:Strings.IslandPage_HubLayoutDescription}"
+                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <ComboBox x:Name="HubLayoutCombo" Grid.Column="2" Width="220"
+                              HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <ComboBoxItem Content="{x:Static res:Strings.IslandPage_HubLayoutSegmented}" />
+                        <ComboBoxItem Content="{x:Static res:Strings.IslandPage_HubLayoutRail}" />
+                    </ComboBox>
+                </Grid>
+            </Border>
+
             <TextBlock Text="{x:Static res:Strings.IslandPage_ColorSection}" FontSize="14" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,16,0,8" />
 

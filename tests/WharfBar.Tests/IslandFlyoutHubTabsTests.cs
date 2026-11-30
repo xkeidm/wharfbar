@@ -58,6 +58,50 @@ public class IslandFlyoutHubTabsTests
         });
     }
 
+    /// <summary>
+    /// Both open-panel layouts host the *same* tab buttons: segmented (default, 480 DIP panel) and
+    /// rail (560 DIP panel, tabs on the left). The buttons are re-parented, never duplicated, so
+    /// the click handlers and the tab visibility flags keep working in either layout.
+    /// </summary>
+    [Fact]
+    public void ApplyHubLayout_MovesTheSameTabButtonsBetweenTheTwoHosts()
+    {
+        RunSta(() =>
+        {
+            var flyout = new IslandFlyout();
+
+            flyout.ApplyHubLayout(IslandHubLayout.Rail);
+            Assert.Equal(IslandHubLayout.Rail, flyout.HubLayout);
+            Assert.Equal(Visibility.Visible, flyout.RailHost.Visibility);
+            Assert.Equal(Visibility.Collapsed, flyout.SegmentedHost.Visibility);
+            Assert.Same(flyout.RailTabs, flyout.TabClipboard.Parent);
+            Assert.Same(flyout.RailTabs, flyout.TabBeing.Parent);
+            Assert.Equal(560d, flyout.FlyoutRoot.Width, 3);
+
+            flyout.ApplyHubLayout(IslandHubLayout.Segmented);
+            Assert.Equal(IslandHubLayout.Segmented, flyout.HubLayout);
+            Assert.Equal(Visibility.Visible, flyout.SegmentedHost.Visibility);
+            Assert.Equal(Visibility.Collapsed, flyout.RailHost.Visibility);
+            Assert.Same(flyout.HubTabs, flyout.TabClipboard.Parent);
+            Assert.Same(flyout.HubTabs, flyout.TabBeing.Parent);
+            Assert.Equal(480d, flyout.FlyoutRoot.Width, 3);
+        });
+    }
+
+    [Fact]
+    public void SetDetached_SwitchesThePanelSilhouette()
+    {
+        RunSta(() =>
+        {
+            var flyout = new IslandFlyout();
+            Assert.False(flyout.IsDetached);
+            flyout.SetDetached(true);
+            Assert.True(flyout.IsDetached);
+            flyout.SetDetached(false);
+            Assert.False(flyout.IsDetached);
+        });
+    }
+
     private static void RunSta(Action action)
     {
         Exception? error = null;

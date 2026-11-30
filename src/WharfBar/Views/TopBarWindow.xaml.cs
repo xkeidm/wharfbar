@@ -209,6 +209,17 @@ public partial class TopBarWindow : Window
 
         _source.AddHook(WndProc);
 
+        // Ctrl+Alt+Space opens/closes the island from anywhere. Only the primary bar owns it,
+        // so a multi-monitor setup cannot register the same hotkey twice.
+        if (Monitor.IsPrimary && HotkeyNative.RegisterHotKey(
+                _source.Handle,
+                IslandToggleHotkeyId,
+                HotkeyNative.MOD_CONTROL | HotkeyNative.MOD_ALT,
+                NativeMethods.VK_SPACE))
+        {
+            _islandHotkeyRegistered = true;
+        }
+
         _taskbarCreatedMessage = NativeMethods.RegisterWindowMessage("TaskbarCreated");
 
         _appBar = new AppBar(
@@ -1061,7 +1072,7 @@ public partial class TopBarWindow : Window
         // would eat the arrow keys too. Handled is set only on a key that is really consumed:
         // resetting e.Handled to false would let this handler reopen an event already handled
         // by a base class.
-        if (IslandHost.HandleNavigationKey(e.Key))
+        if (IslandHost.HandleNavigationKey(e.Key, Keyboard.Modifiers))
         {
             e.Handled = true;
         }
@@ -1256,6 +1267,12 @@ public partial class TopBarWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        if (_islandHotkeyRegistered && _source is not null)
+        {
+            HotkeyNative.UnregisterHotKey(_source.Handle, IslandToggleHotkeyId);
+            _islandHotkeyRegistered = false;
+        }
+
         EnsureWallpaperWatch(active: false);
         _source?.RemoveHook(WndProc);
         _source = null;
@@ -2429,6 +2446,16 @@ public partial class TopBarWindow : Window
 
         switch (msg)
         {
+            case HotkeyNative.WM_HOTKEY:
+                if (wParam.ToInt32() == IslandToggleHotkeyId)
+                {
+                    ToggleIslandFromHotkey();
+                    handled = true;
+                    return IntPtr.Zero;
+                }
+
+                break;
+
             case NativeMethods.WM_DPICHANGED:
             case NativeMethods.WM_DISPLAYCHANGE:
                 QueueApplyPlacement();

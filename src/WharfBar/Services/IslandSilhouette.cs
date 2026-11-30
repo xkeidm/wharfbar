@@ -101,4 +101,47 @@ internal static class IslandSilhouette
 
         return new IslandSilhouetteShape(fill, o, startX, endX, left, right);
     }
+
+    /// <summary>
+    /// A plain rounded panel with no pill notch: the detached-pill presentation. The panel is its
+    /// own surface under the pill (8 DIP gap), so there are no concave fillets to draw and no
+    /// pill-local coordinates to feed.
+    /// </summary>
+    internal static IslandSilhouetteShape BuildPanel(double panelWidth, double panelHeight, double radius)
+    {
+        double w = Math.Max(1, panelWidth);
+        double h = Math.Max(1, panelHeight);
+        double r = Math.Clamp(radius, 0, Math.Min(w, h) / 2d);
+
+        var o = new List<IslandPathStep>
+        {
+            new(IslandPathOp.Move, r, 0),
+            new(IslandPathOp.Line, w - r, 0),
+        };
+        if (r > 0)
+        {
+            o.Add(new(IslandPathOp.Arc, w, r, r, false));
+        }
+
+        o.Add(new(IslandPathOp.Line, w, h - r));
+        if (r > 0)
+        {
+            o.Add(new(IslandPathOp.Arc, w - r, h, r, false));
+        }
+
+        o.Add(new(IslandPathOp.Line, r, h));
+        if (r > 0)
+        {
+            o.Add(new(IslandPathOp.Arc, 0, h - r, r, false));
+        }
+
+        o.Add(new(IslandPathOp.Line, 0, r));
+        if (r > 0)
+        {
+            o.Add(new(IslandPathOp.Arc, r, 0, r, false));
+        }
+
+        var fill = new List<IslandPathStep>(o) { new(IslandPathOp.Line, r, 0) };
+        return new IslandSilhouetteShape(fill, o, 0, 0, 0, 0);
+    }
 }

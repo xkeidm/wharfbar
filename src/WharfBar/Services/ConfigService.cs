@@ -360,6 +360,7 @@ internal sealed class ConfigService
         config.Island.MusicPresence = IslandNormalizer.NormalizeMusicPresence(config.Island.MusicPresence);
         config.Island.IdleLabel = IslandNormalizer.NormalizeIdleLabel(config.Island.IdleLabel);
         config.Island.HubTab = IslandNormalizer.NormalizeHubTab(config.Island.HubTab);
+        config.Island.HubLayout = IslandNormalizer.NormalizeHubLayout(config.Island.HubLayout);
         config.Island.WallpaperTransition =
             IslandNormalizer.NormalizeWallpaperTransition(config.Island.WallpaperTransition);
         config.Island.LastHubWallpaper =

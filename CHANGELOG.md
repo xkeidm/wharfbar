@@ -15,11 +15,22 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
   each row under a header that already names it; the rows now show the document/folder part
   (`Belgeler`, `wharfbar`) and keep a title that is only the app name whole
   (`DockHoverCard.ShortenWindowTitle`, unit tested).
-- **The island pill is icon-only while the panel is open.** The joined pill collapses to the active
-  hub tab's glyph (44 DIP, no caption/title/meter/cover/satellites) and the panel's own tab strip
-  keeps the names; switching tabs swaps the glyph, and opening/closing morphs the width and padding
-  through the shared pill animation (`IslandHub.Glyph` / `DisplayName`, unit tested). A click on the
-  pill still collapses the island.
+### Added
+
+- **The open island is two surfaces: a detached control capsule and an icon-only, configurable tab
+  layout.** While the panel is open the pill now detaches from it — a standalone capsule with the
+  active tab's glyph and a collapse chevron (an 8 DIP gap, no joined fillet or notch, the chevron
+  turns on hover) — and the panel opens as its own rounded surface. The hub tabs are icon-only in
+  both layouts: `island.hubLayout=segmented` (default: a segmented row above the body with a sliding
+  accent underline) or `rail` (a vertical icon rail left of the body, panel 560 DIP). Settings →
+  Island picks the layout and the panel applies it on the next open; all eight tabs fit in both, so
+  the Denge tab is no longer clipped.
+- **The island is keyboard-operable.** `Ctrl+Alt+Space` opens/closes it from anywhere (the bar is
+  activated so the panel is ready for typing); while open `Ctrl+Tab` / `Ctrl+Shift+Tab` cycles the
+  visible tabs, `Ctrl+1`–`Ctrl+8` jumps to one, `Ctrl+F` focuses the clipboard search, the arrows walk
+  the list, `Enter` activates and `Delete` removes; `Esc` closes. A dim shortcut hint line sits at
+  the bottom of the panel.
+
 
 ### Fixed
 

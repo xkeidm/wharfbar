@@ -29,6 +29,16 @@ internal readonly record struct IslandHubTabFlags(
     bool ColorPickerTab,
     bool WharfBeingTab);
 
+/// <summary>How the hub's tab strip is presented while the panel is open.</summary>
+internal enum IslandHubLayout
+{
+    /// <summary>Icon-only segmented row above the body (default).</summary>
+    Segmented,
+
+    /// <summary>Vertical icon rail on the left of the body.</summary>
+    Rail,
+}
+
 internal static class IslandHub
 {
     internal static IslandHubTab Normalize(string? value)
@@ -55,6 +65,22 @@ internal static class IslandHub
         IslandHubTab.WharfBeing => IslandConfig.HubTabBeing,
         _ => IslandConfig.HubTabClipboard,
     };
+
+    /// <summary>
+    /// Saved/loaded tab presentation → layout enum. Only <c>rail</c> is special; every other value
+    /// (including null/garbage) is the segmented default, so the schema never changes.
+    /// </summary>
+    internal static IslandHubLayout NormalizeLayout(string? value)
+        => string.Equals(value?.Trim(), IslandConfig.HubLayoutRail, StringComparison.OrdinalIgnoreCase)
+            ? IslandHubLayout.Rail
+            : IslandHubLayout.Segmented;
+
+    /// <summary>Layout enum → the config value.</summary>
+    internal static string ToConfig(IslandHubLayout layout)
+        => layout == IslandHubLayout.Rail ? IslandConfig.HubLayoutRail : IslandConfig.HubLayoutSegmented;
+
+    /// <summary>True when <paramref name="layout"/> puts the tabs in a vertical rail.</summary>
+    internal static bool IsRail(IslandHubLayout layout) => layout == IslandHubLayout.Rail;
 
     /// <summary>
     /// Segoe Fluent Icons glyph the joined pill shows for <paramref name="tab"/> while the panel is

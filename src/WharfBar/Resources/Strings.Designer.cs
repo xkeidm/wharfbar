@@ -1752,6 +1752,35 @@ namespace WharfBar.Resources {
                 return ResourceManager.GetString("Island_DragBadge", resourceCulture);
             }
         }
+        public static string Island_ShortcutHint {
+            get {
+                return ResourceManager.GetString("Island_ShortcutHint", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_HubLayoutTitle {
+            get {
+                return ResourceManager.GetString("IslandPage_HubLayoutTitle", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_HubLayoutDescription {
+            get {
+                return ResourceManager.GetString("IslandPage_HubLayoutDescription", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_HubLayoutSegmented {
+            get {
+                return ResourceManager.GetString("IslandPage_HubLayoutSegmented", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_HubLayoutRail {
+            get {
+                return ResourceManager.GetString("IslandPage_HubLayoutRail", resourceCulture);
+            }
+        }
 
         public static string Island_Music {
             get {

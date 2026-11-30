@@ -426,6 +426,15 @@ internal sealed class IslandConfig
     internal const string HubTabBeing = "being";
     internal const string DefaultHubTab = HubTabClipboard;
 
+    /// <summary>Segmented icon-only tabs above the hub body (default): one row, accent underline.</summary>
+    internal const string HubLayoutSegmented = "segmented";
+
+    /// <summary>Icon rail on the left of the hub body: the tabs stack vertically.</summary>
+    internal const string HubLayoutRail = "rail";
+
+    /// <summary>Layout that unresolvable <c>HubLayout</c> values fall back to. Schema does not change.</summary>
+    internal const string DefaultHubLayout = HubLayoutSegmented;
+
     /// <summary>Widget shelf tab defaults to visible; mounts in a later phase.</summary>
     internal const bool DefaultShelfTab = true;
 
@@ -503,6 +512,13 @@ internal sealed class IslandConfig
     /// Soft field — <see cref="AppConfig.CurrentSchemaVersion"/> does not change.
     /// </summary>
     public string HubTab { get; set; } = DefaultHubTab;
+
+    /// <summary>
+    /// Hub tab presentation: <c>segmented</c> (default, icon-only segmented row above the body) or
+    /// <c>rail</c> (icon rail on the left of the body). Both layouts are icon-only; the active tab
+    /// keeps its name in the tooltip/automation name. Soft field — the schema does not change.
+    /// </summary>
+    public string HubLayout { get; set; } = DefaultHubLayout;
 
     /// <summary>
     /// Widget shelf tab of the island hub. Visible by default; the tab mounts in a later phase.
@@ -634,6 +650,15 @@ internal static class IslandNormalizer
         => NormalizeIdleLabel(value) == IslandConfig.IdleLabelLastClip;
 
     internal static string NormalizeHubTab(string? value) => IslandHub.ToConfig(IslandHub.Normalize(value));
+
+    /// <summary>
+    /// Returns <see cref="IslandConfig.HubLayoutSegmented"/> or
+    /// <see cref="IslandConfig.HubLayoutRail"/>; unknown text falls back to the default layout.
+    /// </summary>
+    internal static string NormalizeHubLayout(string? value) => IslandHub.ToConfig(IslandHub.NormalizeLayout(value));
+
+    /// <summary>True when the hub tabs sit in a vertical rail (see <see cref="IslandConfig.HubLayoutRail"/>).</summary>
+    internal static bool IsRailLayout(string? value) => NormalizeHubLayout(value) == IslandConfig.HubLayoutRail;
 
     /// <summary>
     /// Returns <see cref="IslandConfig.TransitionOff"/>, <see cref="IslandConfig.TransitionFade"/>,

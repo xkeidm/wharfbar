@@ -33,6 +33,32 @@ public class IslandHubTests
         Assert.Equal(IslandHubTab.Wallpaper, IslandHub.Normalize(IslandHub.ToConfig(IslandHubTab.Wallpaper)));
     }
 
+    [Theory]
+    [InlineData(null, IslandConfig.HubLayoutSegmented)]
+    [InlineData("", IslandConfig.HubLayoutSegmented)]
+    [InlineData("garbage", IslandConfig.HubLayoutSegmented)]
+    [InlineData("segmented", IslandConfig.HubLayoutSegmented)]
+    [InlineData("Rail", IslandConfig.HubLayoutRail)]
+    [InlineData(" RAIL ", IslandConfig.HubLayoutRail)]
+    public void NormalizeLayout_MapsRailOrFallsBackToSegmented(string? input, string expected)
+        => Assert.Equal(expected, IslandHub.ToConfig(IslandHub.NormalizeLayout(input)));
+
+    [Fact]
+    public void NormalizeLayout_RoundTripsThroughTheConfigValue()
+    {
+        Assert.Equal(IslandConfig.HubLayoutRail, IslandHub.ToConfig(IslandHubLayout.Rail));
+        Assert.Equal(IslandConfig.HubLayoutSegmented, IslandHub.ToConfig(IslandHubLayout.Segmented));
+        Assert.Equal(IslandHubLayout.Rail, IslandHub.NormalizeLayout(IslandConfig.HubLayoutRail));
+        Assert.Equal(IslandHubLayout.Segmented, IslandHub.NormalizeLayout(IslandConfig.HubLayoutSegmented));
+    }
+
+    [Fact]
+    public void IsRail_OnlyTrueForTheRailLayout()
+    {
+        Assert.True(IslandHub.IsRail(IslandHubLayout.Rail));
+        Assert.False(IslandHub.IsRail(IslandHubLayout.Segmented));
+    }
+
     [Fact]
     public void Normalize_Self_ReturnsShelfTab()
     {

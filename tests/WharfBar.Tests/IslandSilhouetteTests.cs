@@ -53,6 +53,24 @@ public class IslandSilhouetteTests
         Assert.True(rightFillet.Clockwise);
     }
 
+    [Fact]
+    public void BuildPanel_DrawsAPlainRoundedRect_WithoutFilletsOrNotch()
+    {
+        IslandSilhouetteShape s = IslandSilhouette.BuildPanel(W, H, R);
+        Assert.Equal(0, s.LeftFillet, 6);
+        Assert.Equal(0, s.RightFillet, 6);
+        Assert.Equal(4, s.Outline.Count(step => step.Op == IslandPathOp.Arc));
+        Assert.All(s.Fill.Concat(s.Outline), step => Assert.InRange(step.Y, 0, H));
+        Assert.All(s.Fill.Concat(s.Outline), step => Assert.InRange(step.X, 0, W));
+    }
+
+    [Fact]
+    public void BuildPanel_ClampsTheRadiusToHalfTheShortEdge()
+    {
+        IslandSilhouetteShape s = IslandSilhouette.BuildPanel(40, 20, 30);
+        Assert.All(s.Outline.Where(step => step.Op == IslandPathOp.Arc), step => Assert.Equal(10, step.Radius, 6));
+    }
+
     private static IslandPathStep FindArcEndingAt(IReadOnlyList<IslandPathStep> steps, double x, double y)
     {
         IslandPathStep match = steps.First(step =>

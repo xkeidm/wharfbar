@@ -39,6 +39,7 @@ Opens from: top bar logo → `WharfBar Settings` (or the tray menu). WPF-UI
 - **Follow Windows animation** — toggle (config `island.wallpaperRespectSystemAnimation`, default **`true`**). When on, no overlay if `SystemParameters.ClientAreaAnimation` is false; the ComboBox is disabled and a short note explains why. Unchecking re-enables the effect regardless of Windows Accessibility → animation effects.
 - **Match accent to wallpaper** (`Island_WallpaperAccent_*`) — toggle (config `island.wallpaperAccent`, default **`true`**). After a successful wallpaper apply from the island hub, WharfBar refreshes its accent (and dock logo tile) from the image’s dominant color; Windows accent is updated best-effort via HKCU (undocumented keys). Does not change wallpaper apply (SPI-only) or exit restore behavior.
 - **Island WharfBeing tab** (`island.wharfBeingTab`, default **`true`**) — shows/hides the hub's `Denge` tab (today's screen time, goal, top apps); the body is described in [`topbar.md`](topbar.md).
+- **Sekme düzeni** (config `island.hubLayout`: `segmented` / `rail`; default **`segmented`**) — the hub's icon-only tab presentation: a segmented row above the panel body (sliding accent underline) or a vertical icon rail on its left (panel 560 DIP). The panel applies the choice the next time it opens; the note under the picker says so.
 - Other Island cards (visibility, persistence, idle label, color mode, low battery, maintenance) unchanged — see [`topbar.md`](topbar.md) for hub/gallery behavior.
 
 ## Top bar (`TopBarPage`)

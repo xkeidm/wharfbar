@@ -125,20 +125,25 @@ public sealed partial class IslandFlyout : UserControl
     public IslandFlyout()
     {
         InitializeComponent();
-        FlyoutRoot.SizeChanged += (_, _) => RebuildSilhouette();
-        HubTabs.SizeChanged += OnHubTabStripSizeChanged;
-        _tabStripButtons =
-        [
-            TabClipboard, TabWallpaper, TabMusic, TabShelf, TabPrompter, TabCamera, TabColor, TabBeing,
-        ];
+        FlyoutRoot.SizeChanged += (_, _) =>
+        {
+            RebuildSilhouette();
+            LayoutHubTabs(animateIndicator: false);
+        };
         _tabStripLabels =
         [
             TabClipboardLabel, TabWallpaperLabel, TabMusicLabel, TabShelfLabel, TabPrompterLabel,
             TabCameraLabel, TabColorLabel, TabBeingLabel,
         ];
+        SegmentGrid.SizeChanged += (_, _) => LayoutHubTabs(animateIndicator: false);
+        HubTabs.SizeChanged += (_, _) => LayoutHubTabs(animateIndicator: false);
         CameraPreviewHost.SizeChanged += OnCameraPreviewSizeChanged;
         MusicCover.SizeChanged += OnMusicCoverSizeChanged;
         MusicProgressTrack.SizeChanged += (_, _) => PositionProgressThumb();
+
+        // Both hub layouts are icon-only: the label text never renders (the name stays in the
+        // tooltip and the automation name), so eight tabs fit the panel in either layout.
+        FoldTabStripLabels(true);
 
         // The album tint and the rim are animated in place: both brushes are created once and
         // their gradient stops are retargeted when the track changes, so no brush is rebuilt per tick.
@@ -154,88 +159,132 @@ public sealed partial class IslandFlyout : UserControl
         ShelfBody.Background = Brushes.Transparent;
     }
 
-    /// <summary>
-    /// With all eight body tabs visible, the labelled strip does not fit inside the panel
-    /// (rough measure: eight labelled tabs well over ~515 dip, panel inner width ~448). The moment
-    /// the labels overflow they fold — names stay in ToolTip and automation names — and they
-    /// come back when room is made. The Phase 1 look of five or fewer tabs never changes.
-    /// </summary>
-    private bool _tabStripCompact;
-
-    /// <summary>Label widths are captured BEFORE folding; the expand calculation uses them.</summary>
-    private readonly double[] _tabLabelWidths = new double[8];
-
-    private readonly Button[] _tabStripButtons;
     private readonly TextBlock[] _tabStripLabels;
 
-    private void OnHubTabStripSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTabStripCompactness();
+    /// <summary>Open-panel tab presentation; <see cref="IslandHub.NormalizeLayout(string)"/> output.</summary>
+    private IslandHubLayout _hubLayout = IslandHubLayout.Segmented;
+
+    /// <summary>The layout currently hosting the tab buttons (test/diagnostic surface).</summary>
+    internal IslandHubLayout HubLayout => _hubLayout;
+
+    /// <summary>True when the panel is drawn with the detached-pill silhouette (no fillets).</summary>
+    internal bool IsDetached => _detached;
 
     /// <summary>
-    /// A tab-visibility change does not change HubTabs' real size (the panel inner width is
-    /// always the same, ActualWidth does not change), so SizeChanged does not fire; the
-    /// decision is deferred until after a layout pass.
+    /// Tabs are icon-only in both layouts: the labels are collapsed once in the constructor and
+    /// never shown, so the strip fits eight tabs; the tooltip/automation name keeps the name.
     /// </summary>
-    private void ScheduleTabStripCompactness()
-    {
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(UpdateTabStripCompactness));
-    }
-
-    private void UpdateTabStripCompactness()
-    {
-        double available = HubTabs.ActualWidth;
-        if (available <= 1)
-        {
-            return;
-        }
-
-        if (!_tabStripCompact)
-        {
-            if (HubTabs.DesiredSize.Width > available)
-            {
-                // Capture the label widths BEFORE folding; the expand calculation needs them.
-                for (int i = 0; i < _tabStripLabels.Length; i++)
-                {
-                    _tabLabelWidths[i] = _tabStripLabels[i].ActualWidth;
-                }
-
-                _tabStripCompact = true;
-                FoldTabStripLabels(true);
-                HubTabs.InvalidateMeasure();
-            }
-
-            return;
-        }
-
-        // Folded measure + widths of the visible labels: the labels come back if that still fits.
-        double expandNeed = HubTabs.DesiredSize.Width;
-        for (int i = 0; i < _tabStripLabels.Length; i++)
-        {
-            if (_tabStripButtons[i].Visibility == Visibility.Visible)
-            {
-                expandNeed += 6 + Math.Max(0, _tabLabelWidths[i]);
-            }
-        }
-
-        if (expandNeed <= available)
-        {
-            _tabStripCompact = false;
-            FoldTabStripLabels(false);
-            // The next layout pass brings the labelled measure; the decision closes in one pass.
-            HubTabs.InvalidateMeasure();
-
-            // The estimate can be wrong (on the first fold a hidden tab's label had width
-            // 0). Re-check with the real labelled DesiredSize after expanding: if it
-            // fits the transition ends quietly, if it overflows the strip folds again — no loop.
-            ScheduleTabStripCompactness();
-        }
-    }
-
     private void FoldTabStripLabels(bool fold)
     {
         foreach (TextBlock label in _tabStripLabels)
         {
             label.Visibility = fold ? Visibility.Collapsed : Visibility.Visible;
         }
+    }
+
+    /// <summary>
+    /// Applies the configured hub layout: <c>segmented</c> (icon row above the body) or <c>rail</c>
+    /// (icon rail left of the body). The same button instances are re-hosted and restyled; the
+    /// panel is wider in rail mode because the rail needs its own column.
+    /// </summary>
+    internal void ApplyHubLayout(IslandHubLayout layout)
+    {
+        bool rail = layout == IslandHubLayout.Rail;
+        StackPanel host = rail ? RailTabs : HubTabs;
+        _hubLayout = layout;
+
+        foreach ((IslandHubTab _, Button button) in TabButtons().ToList())
+        {
+            if (!ReferenceEquals(button.Parent, host))
+            {
+                (button.Parent as Panel)?.Children.Remove(button);
+                host.Children.Add(button);
+            }
+
+            button.Style = (Style)FindResource(rail ? "IslandRailTab" : "IslandSegmentTab");
+        }
+
+        SegmentedHost.Visibility = rail ? Visibility.Collapsed : Visibility.Visible;
+        RailHost.Visibility = rail ? Visibility.Visible : Visibility.Collapsed;
+        FlyoutRoot.Width = rail ? 560 : 480;
+        UpdateTabChrome(CurrentHubTab);
+        LayoutHubTabs(animateIndicator: false);
+    }
+
+    /// <summary>Refreshes the segmented underline (the strip itself centers itself in the Grid).</summary>
+    private void LayoutHubTabs(bool animateIndicator)
+    {
+        UpdateHubTabIndicator(animateIndicator);
+
+        // The first call can land before the strip is arranged (zero widths): the indicator is
+        // then placed on the next layout pass instead of being left at a stale position.
+        if (SegmentGrid.ActualWidth <= 1 || HubTabs.ActualWidth <= 1)
+        {
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(RefreshHubTabIndicator));
+        }
+    }
+
+    private void RefreshHubTabIndicator() => UpdateHubTabIndicator(animate: false);
+
+    /// <summary>
+    /// The active-tab marker for the segmented layout: a 14 DIP accent underline under the active
+    /// button, animated between tabs (instant with <c>ClientAreaAnimation</c> off).
+    /// </summary>
+    private void UpdateHubTabIndicator(bool animate)
+    {
+        if (_hubLayout != IslandHubLayout.Segmented)
+        {
+            SegmentSelection.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Button? active = ActiveTabButton();
+        if (active is null || active.Visibility != Visibility.Visible || SegmentGrid.ActualWidth <= 1)
+        {
+            SegmentSelection.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Point origin = active.TransformToAncestor(SegmentGrid).Transform(new Point(0, 0));
+        double target = origin.X + ((active.ActualWidth - SegmentSelection.Width) / 2d);
+        SegmentSelection.Visibility = Visibility.Visible;
+        if (SegmentSelection.RenderTransform is not TranslateTransform transform)
+        {
+            transform = new TranslateTransform();
+            SegmentSelection.RenderTransform = transform;
+        }
+
+        double from = transform.X;
+        transform.BeginAnimation(TranslateTransform.XProperty, null);
+        // The base value is the destination, so a stopped animation lands exactly there
+        // (FillBehavior.Stop would otherwise snap the underline back to X = 0).
+        transform.X = target;
+        if (!animate || Math.Abs(from - target) < 0.5 || !SystemParameters.ClientAreaAnimation)
+        {
+            return;
+        }
+
+        transform.BeginAnimation(
+            TranslateTransform.XProperty,
+            new DoubleAnimation(from, target, TimeSpan.FromMilliseconds(180))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop,
+            });
+    }
+
+    private Button? ActiveTabButton()
+    {
+        string active = IslandHub.ToConfig(CurrentHubTab);
+        foreach ((IslandHubTab _, Button button) in TabButtons())
+        {
+            if (string.Equals(button.Tag as string, active, StringComparison.Ordinal))
+            {
+                return button;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -334,7 +383,9 @@ public sealed partial class IslandFlyout : UserControl
                 : Visibility.Collapsed;
         }
 
-        ScheduleTabStripCompactness();
+        // Icon-only tabs: no label folding to schedule. Re-center the segmented row (the visible
+        // set changed its width) and refresh the active underline for the new set.
+        LayoutHubTabs(animateIndicator: false);
     }
 
     private IEnumerable<(IslandHubTab Tab, Button Button)> TabButtons()
@@ -411,6 +462,24 @@ public sealed partial class IslandFlyout : UserControl
         RebuildSilhouette();
     }
 
+    /// <summary>
+    /// Detached-pill presentation: the panel draws as a plain rounded surface (no pill notch,
+    /// no fillets) because the pill floats above it instead of merging into it.
+    /// </summary>
+    internal void SetDetached(bool detached)
+    {
+        if (_detached == detached)
+        {
+            return;
+        }
+
+        _detached = detached;
+        RebuildSilhouette();
+    }
+
+    /// <summary>True while the panel is presented with the detached pill (plain panel silhouette).</summary>
+    private bool _detached;
+
     private void RebuildSilhouette()
     {
         double w = FlyoutRoot.ActualWidth;
@@ -420,7 +489,9 @@ public sealed partial class IslandFlyout : UserControl
             return;
         }
 
-        IslandSilhouetteShape shape = IslandSilhouette.Build(w, h, _pillXDip, _pillWidthDip, CornerDip, FilletDip);
+        IslandSilhouetteShape shape = _detached
+            ? IslandSilhouette.BuildPanel(w, h, CornerDip)
+            : IslandSilhouette.Build(w, h, _pillXDip, _pillWidthDip, CornerDip, FilletDip);
         StreamGeometry fill = IslandSilhouetteGeometry.Create(shape.Fill, filled: true);
         SilhouetteFill.Data = fill;
 
@@ -763,6 +834,9 @@ public sealed partial class IslandFlyout : UserControl
     /// <summary>Same popup, one body of several. <paramref name="focus"/> only on a pinning click.</summary>
     internal void PresentHub(IslandHubTab tab, bool focus, bool crossfade = false)
     {
+        // The configured tab presentation is applied on every open: settings changes reach the
+        // panel without a second live-update path, and the panel is re-laid out before it measures.
+        ApplyHubLayout(IslandHub.NormalizeLayout(_service?.Config.HubLayout));
         ApplySurface();
         SetMusicTabVisible(_media?.Snapshot.HasSession ?? false);
         SetShelfTabVisible(_service?.Config.ShelfTab ?? IslandConfig.DefaultShelfTab);
@@ -901,23 +975,34 @@ public sealed partial class IslandFlyout : UserControl
 
     private void UpdateTabChrome(IslandHubTab tab)
     {
-        foreach (Button b in new[]
-                 {
-                     TabClipboard, TabWallpaper, TabMusic, TabShelf, TabPrompter, TabCamera, TabColor,
-                     TabBeing,
-                 })
+        bool rail = _hubLayout == IslandHubLayout.Rail;
+        string active = IslandHub.ToConfig(tab);
+        foreach ((IslandHubTab _, Button b) in TabButtons().ToList())
         {
-            if (b.Tag as string == IslandHub.ToConfig(tab))
+            if (string.Equals(b.Tag as string, active, StringComparison.Ordinal))
             {
                 // Subtle fill, not ControlFillColorSecondary: the latter is a 50 % white wash in the
                 // light theme and the selected tab would be invisible on the near-white panel.
                 b.SetResourceReference(BackgroundProperty, "SubtleFillColorSecondaryBrush");
+                if (rail)
+                {
+                    // The rail marks the active item with the accent ring (icon-only, no label).
+                    b.SetResourceReference(BorderBrushProperty, "AccentFillColorDefaultBrush");
+                    b.BorderThickness = new Thickness(1);
+                }
             }
             else
             {
                 b.ClearValue(BackgroundProperty);
+                if (rail)
+                {
+                    b.ClearValue(BorderBrushProperty);
+                    b.ClearValue(BorderThicknessProperty);
+                }
             }
         }
+
+        UpdateHubTabIndicator(animate: true);
     }
 
     private void OnHubTabClick(object sender, RoutedEventArgs e)
@@ -3591,8 +3676,32 @@ public sealed partial class IslandFlyout : UserControl
     /// is forwarded to the service directly here, no fake <see cref="KeyEventArgs"/> is constructed.
     /// </summary>
     /// <returns><c>true</c> for a consumed key (the caller sets <c>e.Handled</c>).</returns>
-    internal bool HandleNavigationKey(Key key)
+    internal bool HandleNavigationKey(Key key, ModifierKeys modifiers)
     {
+        bool control = (modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+        bool shift = (modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+
+        // Tab shortcuts work from every body and from the search box: the hub is one keyboard
+        // surface (Ctrl+Tab cycles the visible tabs, Ctrl+1..8 jumps to the Nth, Ctrl+F searches).
+        if (control)
+        {
+            if (key == Key.Tab)
+            {
+                return CycleHubTab(shift ? -1 : 1);
+            }
+
+            if (key >= Key.D1 && key <= Key.D8)
+            {
+                return SelectHubTab(key - Key.D1);
+            }
+
+            if (key == Key.F && _clipboardShown)
+            {
+                RevealClipboardSearch();
+                return true;
+            }
+        }
+
         // While the search box has focus the arrows stay with the text caret. In the Music body left/right change track.
         if (!SearchBox.IsKeyboardFocused
             && MusicBody.Visibility == Visibility.Visible
@@ -3611,9 +3720,9 @@ public sealed partial class IslandFlyout : UserControl
             }
         }
 
-        if (CurrentHubTab is IslandHubTab.Wallpaper or IslandHubTab.Shelf or IslandHubTab.Prompter or IslandHubTab.Camera or IslandHubTab.ColorPicker)
+        if (CurrentHubTab is IslandHubTab.Wallpaper or IslandHubTab.Shelf or IslandHubTab.Prompter or IslandHubTab.Camera or IslandHubTab.ColorPicker or IslandHubTab.WharfBeing)
         {
-            // Wallpaper, shelf, prompter and camera bodies carry no list navigation; strip keys fall back to the bottom bar.
+            // These bodies carry no list navigation; strip keys fall back to the bottom bar.
             return false;
         }
 
@@ -3653,5 +3762,73 @@ public sealed partial class IslandFlyout : UserControl
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Moves the hub to the next/previous visible tab (Ctrl+Tab / Ctrl+Shift+Tab). Cycles over the
+    /// tabs the current surface and soft settings allow, so hidden tabs are skipped.
+    /// </summary>
+    internal bool CycleHubTab(int delta)
+    {
+        List<IslandHubTab> tabs = VisibleTabTabs();
+        if (tabs.Count < 2)
+        {
+            return false;
+        }
+
+        int index = tabs.IndexOf(CurrentHubTab);
+        int next = index < 0 ? 0 : (((index + delta) % tabs.Count) + tabs.Count) % tabs.Count;
+        SelectHubTab(tabs[next]);
+        return true;
+    }
+
+    /// <summary>Jumps to the Nth visible tab (Ctrl+1..8); out-of-range indexes are ignored.</summary>
+    internal bool SelectHubTab(int index)
+    {
+        List<IslandHubTab> tabs = VisibleTabTabs();
+        if (index < 0 || index >= tabs.Count)
+        {
+            return false;
+        }
+
+        SelectHubTab(tabs[index]);
+        return true;
+    }
+
+    private void SelectHubTab(IslandHubTab tab)
+    {
+        if (tab == CurrentHubTab)
+        {
+            return;
+        }
+
+        PresentHub(tab, focus: true, crossfade: true);
+        HubTabChanged?.Invoke(this, tab);
+    }
+
+    internal List<IslandHubTab> VisibleTabTabs()
+    {
+        var tabs = new List<IslandHubTab>(8);
+        foreach ((IslandHubTab tab, Button button) in TabButtons())
+        {
+            if (button.Visibility == Visibility.Visible)
+            {
+                tabs.Add(tab);
+            }
+        }
+
+        return tabs;
+    }
+
+    /// <summary>Ctrl+F: bring the clipboard body up (if needed) and put the caret in its search box.</summary>
+    private void RevealClipboardSearch()
+    {
+        if (!_clipboardShown)
+        {
+            PresentHub(IslandHubTab.Clipboard, focus: true, crossfade: true);
+            HubTabChanged?.Invoke(this, IslandHubTab.Clipboard);
+        }
+
+        FocusClipboardSearch();
     }
 }

@@ -38,6 +38,63 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- Hub tab styles for the two open-panel layouts (segmented row / left rail). Both are
+             icon-only: the tab label text is folded in code and the name stays in the tooltip and
+             automation name, so the eight tabs always fit. -->
+        <Style x:Key="IslandSegmentTab" TargetType="Button">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="{DynamicResource AppIconFontFamily}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.4" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="IslandRailTab" TargetType="Button" BasedOn="{StaticResource IslandSegmentTab}">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="IslandPlayButton" TargetType="Button" BasedOn="{StaticResource IslandIconButton}">
             <!-- The play circle carries the album tint while a track is loaded; the fill therefore
                  comes from TemplateBinding Background (set in code) instead of the hardcoded accent
@@ -177,7 +234,7 @@
     <Border x:Name="FlyoutRoot"
             HorizontalAlignment="Left" VerticalAlignment="Top"
             Width="480"
-            MaxHeight="440"
+            MaxHeight="470"
             Background="Transparent"
             Padding="16"
             SnapsToDevicePixels="True">
@@ -185,8 +242,23 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel x:Name="HubTabs" Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                <!-- Segmented tabs (default layout): one icon-only row in a rounded control. The accent
+             underline slides under the active tab (positioned in code); labels stay folded and the
+             name lives in the tooltip/automation name, so eight tabs always fit the panel. -->
+        <Border x:Name="SegmentedHost" Grid.Row="0" Margin="0,0,0,10"
+                Padding="3" CornerRadius="11"
+                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                BorderThickness="1">
+            <Grid x:Name="SegmentGrid" Height="30" ClipToBounds="True">
+                <Border x:Name="SegmentSelection" Width="14" Height="2" CornerRadius="1"
+                        Background="{DynamicResource AccentFillColorDefaultBrush}"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,2"
+                        IsHitTestVisible="False" Visibility="Collapsed" />
+                <StackPanel x:Name="HubTabs" Orientation="Horizontal"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
             <Button x:Name="TabClipboard" Tag="clipboard" Style="{StaticResource IslandIconButton}"
                     Click="OnHubTabClick" ToolTip="{x:Static res:Strings.Island_Clipboard}" Margin="0,0,4,0"
                     AutomationProperties.Name="{x:Static res:Strings.Island_Clipboard}">
@@ -269,8 +341,27 @@
                                FontFamily="{DynamicResource AppTextFontFamily}" />
                 </StackPanel>
             </Button>
-        </StackPanel>
-        <Grid x:Name="BodyHost" Grid.Row="1" ClipToBounds="True">
+        
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Content row: the rail (alternative layout) sits left of the body. -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <!-- Rail layout: icon-only vertical tabs left of the body; the active item gets the
+                 accent border. Labels stay folded; the body gets the rest of the panel. -->
+            <Border x:Name="RailHost" Grid.Column="0" Width="54" Margin="0,0,12,0" Padding="0,4"
+                    CornerRadius="12" Visibility="Collapsed"
+                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                    BorderThickness="1">
+                <StackPanel x:Name="RailTabs" Orientation="Vertical" HorizontalAlignment="Center" />
+            </Border>
+<Grid x:Name="BodyHost" Grid.Column="1" ClipToBounds="True">
             <!-- The album tint lives in SilhouetteLayer (it follows the panel outline); the body
                  itself stays on the flat surface so the text keeps its contrast. -->
             <!-- Music and clipboard swap places on the same surface. There is no second Popup. -->
@@ -940,6 +1031,11 @@
                 <local:WharfBeingIslandBody x:Name="WharfBeingBody" />
             </Grid>
         </Grid>
+        </Grid>
+        <TextBlock x:Name="ShortcutHint" Grid.Row="2" Margin="2,10,2,0"
+                   FontFamily="{DynamicResource AppTextFontFamily}"
+                   FontSize="11" Opacity="0.5" TextWrapping="Wrap"
+                   Text="{x:Static res:Strings.Island_ShortcutHint}" />
         </Grid>
     </Border>
     </Grid>

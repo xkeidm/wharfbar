@@ -714,6 +714,11 @@ Diskteki dosya kopyaları silinmez; onları ayrıca “Bırakılan dosyaları si
   <data name="Island_Clipboard" xml:space="preserve"><value>Pano</value></data>
   <data name="Island_ClipboardAndDrops" xml:space="preserve"><value>Pano ve bırakılan dosyalar</value></data>
   <data name="Island_DragBadge" xml:space="preserve"><value>Bırak → raf</value></data>
+  <data name="Island_ShortcutHint" xml:space="preserve"><value>Ctrl+Tab sekme değiştirir · Ctrl+1–8 sekmeye atlar · Ctrl+F arar · Esc kapatır</value></data>
+  <data name="IslandPage_HubLayoutTitle" xml:space="preserve"><value>Sekme düzeni</value></data>
+  <data name="IslandPage_HubLayoutDescription" xml:space="preserve"><value>Yalnız ikonlu sekmeler: panel gövdesinin üstünde yatay şerit veya solunda dikey ray. Ada bir sonraki açılışta uygular.</value></data>
+  <data name="IslandPage_HubLayoutSegmented" xml:space="preserve"><value>Yatay şerit</value></data>
+  <data name="IslandPage_HubLayoutRail" xml:space="preserve"><value>Sol ray</value></data>
   <data name="Island_Music" xml:space="preserve"><value>Müzik</value></data>
   <data name="Island_NowPlaying" xml:space="preserve"><value>Şimdi çalıyor</value></data>
   <data name="Island_BackToMusic" xml:space="preserve"><value>Müziğe dön</value></data>

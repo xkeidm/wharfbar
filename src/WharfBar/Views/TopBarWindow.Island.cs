@@ -31,14 +31,24 @@ public partial class TopBarWindow
     private const double IslandSatelliteDip = 24;
 
     /// <summary>
-    /// The joined pill's icon-only width while the panel is open. The panel's tab strip carries
-    /// every label, so the open pill collapses to one glyph (the tab the panel is on) and reads as
-    /// the panel's compact handle: click still collapses the island.
+    /// The detached pill's width while the panel is open (design B): the active tab glyph, a small
+    /// gap and a collapse chevron in a standalone capsule floating above the panel.
     /// </summary>
-    private const double IslandOpenPillDip = 44;
+    private const double IslandOpenPillDip = 66;
 
-    /// <summary>Horizontal padding of the icon-only open pill (the closed pill keeps the style's 16).</summary>
-    private const double IslandOpenPillPadDip = 12;
+    /// <summary>Horizontal padding of the open pill (the closed pill keeps the style's 16).</summary>
+    private const double IslandOpenPillPadDip = 10;
+
+    /// <summary>Gap between the detached pill and the panel it controls.</summary>
+    private const double IslandDetachedGapDip = 8;
+
+    /// <summary>
+    /// Popup offsets: the old joined layout tucked the panel under the pill (-12, with the concave
+    /// fillets); the detached layout leaves <see cref="IslandDetachedGapDip"/> between them
+    /// (-2 = -10 shadow pad + 8 gap).
+    /// </summary>
+    private const double IslandJoinedPopupOffsetDip = -12;
+    private const double IslandDetachedPopupOffsetDip = -2;
 
     private const string GlyphClipboard = "\uE8C8";
     private const string GlyphMusic = "\uE90C";
@@ -154,9 +164,48 @@ public partial class TopBarWindow
 
     private static long IslandNow() => Environment.TickCount64;
 
-    private void OnIslandPillEnter(object sender, MouseEventArgs e) => SyncIslandPointer(IslandNow());
+    private void OnIslandPillEnter(object sender, MouseEventArgs e)
+    {
+        SyncIslandPointer(IslandNow());
+        AnimateIslandChevron(hovered: true);
+    }
 
-    private void OnIslandPillLeave(object sender, MouseEventArgs e) => SyncIslandPointer(IslandNow());
+    private void OnIslandPillLeave(object sender, MouseEventArgs e)
+    {
+        SyncIslandPointer(IslandNow());
+        AnimateIslandChevron(hovered: false);
+    }
+
+    /// <summary>
+    /// The detached pill's collapse chevron turns half a circle on hover, which reads as
+    /// "click again to close" without a text label. Instant with UI animations off.
+    /// </summary>
+    private void AnimateIslandChevron(bool hovered)
+    {
+        if (!_islandPillIconOnly || IslandOpenChevron.RenderTransform is not RotateTransform rotate)
+        {
+            return;
+        }
+
+        double target = hovered ? 180d : 0d;
+        double from = rotate.Angle;
+        rotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        // The base value is the destination so a stopped animation lands there (FillBehavior.Stop
+        // would otherwise snap the chevron back to the previous angle).
+        rotate.Angle = target;
+        if (!SystemParameters.ClientAreaAnimation || Math.Abs(from - target) < 0.5)
+        {
+            return;
+        }
+
+        rotate.BeginAnimation(
+            RotateTransform.AngleProperty,
+            new DoubleAnimation(from, target, TimeSpan.FromMilliseconds(160))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop,
+            });
+    }
 
     /// <summary>
     /// Geometry-confirmed pointer sample. <c>MouseLeave</c> is not evidence of a real leave:
@@ -501,23 +550,10 @@ public partial class TopBarWindow
 
         if (!chrome)
         {
-            // The drag accent stroke is gone: a joined pill takes the panel rim back, a closed
-            // one returns to the capsule style stroke.
-            if (_islandJoined && IslandPopup.IsOpen)
-            {
-                ApplyIslandJoinRim();
-            }
-            else
-            {
-                IslandPill.ClearValue(Border.BorderBrushProperty);
-            }
-
-            if (!IslandPopup.IsOpen)
-            {
-                // The style's 1 DIP capsule is the closed default. An open popup owns the
-                // joined edge (SetIslandJoined set it) until its own close restores it.
-                IslandPill.ClearValue(Border.BorderThicknessProperty);
-            }
+            // The drag accent stroke is gone: back to the capsule style stroke (the detached pill
+            // owns no panel rim, open or closed).
+            IslandPill.ClearValue(Border.BorderBrushProperty);
+            IslandPill.ClearValue(Border.BorderThicknessProperty);
 
             SetIslandDragGlow(0);
             if (IslandIdleCaption.Text == IslandDragBadgeText)
@@ -773,6 +809,29 @@ public partial class TopBarWindow
         RunIslandCommand(_presence.Click(IslandNow()));
     }
 
+    /// <summary>Global hotkey id for the island toggle (Ctrl+Alt+Space); one per primary bar.</summary>
+    private const int IslandToggleHotkeyId = 0x5749;
+
+    /// <summary>True while <c>Ctrl+Alt+Space</c> is registered on this bar's HWND.</summary>
+    private bool _islandHotkeyRegistered;
+
+    /// <summary>
+    /// Ctrl+Alt+Space from anywhere: opens the island pinned with the panel ready for the keyboard
+    /// (or closes it when open). The bar is activated so Esc and the hub's tab shortcuts reach the
+    /// island popup instead of the foreground window.
+    /// </summary>
+    private void ToggleIslandFromHotkey()
+    {
+        if (IslandPopup.IsOpen)
+        {
+            CloseIsland();
+            return;
+        }
+
+        Activate();
+        ActivateIslandPill();
+    }
+
     /// <summary>
     /// The island popup's window starts 12 DIP above the panel top (shadow pad) and therefore
     /// covers the pill's lower half. Those clicks used to land on the popup with no element to
@@ -781,7 +840,7 @@ public partial class TopBarWindow
     /// </summary>
     private void OnIslandHostPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (!IslandPopup.IsOpen || !_islandJoined)
+        if (!IslandPopup.IsOpen)
         {
             return;
         }
@@ -813,7 +872,7 @@ public partial class TopBarWindow
     /// </summary>
     private void OnIslandHostPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (!IslandPopup.IsOpen || !_islandJoined)
+        if (!IslandPopup.IsOpen)
         {
             return;
         }
@@ -1473,6 +1532,7 @@ public partial class TopBarWindow
         CollapseIslandSatellite(IslandSatelliteFirst);
         CollapseIslandSatellite(IslandSatelliteSecond);
         IslandGlyph.Visibility = Visibility.Visible;
+        IslandOpenChevron.Visibility = Visibility.Visible;
 
         string glyph = IslandHub.Glyph(tab);
         if (!string.Equals(IslandGlyph.Text, glyph, StringComparison.Ordinal))
@@ -1819,7 +1879,7 @@ public partial class TopBarWindow
             CloseBrightness();
             CloseMedia();
             CancelIslandMotion();
-            SetIslandJoined(true);
+            SetIslandDetached(true);
             // Hidden until the arranged width is known. A pre-measure offset (the XAML
             // width) shifts the panel left of the pill; the first painted frame must not.
             IslandHost.Opacity = 0;
@@ -1975,7 +2035,7 @@ public partial class TopBarWindow
         _alignedPillCenterPx = null;
         SyncIslandHoverWatch();
         IslandHost.OnPanelClosed();
-        SetIslandJoined(false);
+        SetIslandDetached(false);
         LeaveIslandOpenPill();
         SetIslandToolTipsEnabled(true);
         // A close can land while the drag is still on the pill (for example a cancel/close
@@ -2263,38 +2323,43 @@ public partial class TopBarWindow
     /// Open: the pill's bottom corners square off into the panel and both share the flyout fill.
     /// Closed: the capsule style returns.
     /// </summary>
-    private void SetIslandJoined(bool open)
+    /// <summary>
+    /// Open-panel pill presentation: the pill **detaches** from the panel (design B). It stays a
+    /// standalone capsule — the style fill/stroke, the active tab glyph and a collapse chevron —
+    /// floating <see cref="IslandDetachedGapDip"/> above the panel. The panel opens as its own
+    /// plain rounded surface (no fillets, no joined fill, no notch), so the two never share a seam.
+    /// </summary>
+    private void SetIslandDetached(bool open)
     {
-        _islandJoined = open;
+        // The old joined presentation (one continuous surface with concave fillets) is retired:
+        // the pill and the panel are two separate surfaces now.
+        _islandJoined = false;
+
         if (open)
         {
-            IslandHost.ApplySurface();
-            // One continuous surface: the pill fill is the same theme surface + album tint at the
-            // panel's top-edge alpha, so the join line, the fillets and the tab strip resolve to
-            // the same color. With no tint this is the plain flyout surface (previous behavior).
-            IslandPill.Background = FlyoutSurface.CreateTinted(IslandHost.SurfaceTint, IslandFlyout.JoinTintAmount);
-            IslandPill.CornerRadius = new CornerRadius(12, 12, 0, 0);
-            IslandPill.BorderThickness = new Thickness(1, 1, 1, 0);
-            // The fill is shared; the stroke must be too. A capsule-style Bar.PillStroke against
-            // the panel's tinted top-lit rim produced a visible color break where the fillet
-            // meets the pill side.
-            ApplyIslandJoinRim();
-            IslandHost.SetJoin(IslandPill.ActualWidth, IslandHost.PanelWidthDip > 0 ? (IslandHost.PanelWidthDip - IslandPill.ActualWidth) / 2d : 0);
-            _joinPillWidthDip = IslandPill.ActualWidth;
-            // The joined fill owns the capsule; force the closed cache to repaint on close.
+            IslandPopup.VerticalOffset = IslandDetachedPopupOffsetDip;
+            // No local capsule chrome: the pill style (Bar.PillFill / stroke / radius 12) applies.
+            IslandPillClearLocalChrome();
+            IslandHost.SetDetached(true);
             _closedPillTintState = ClosedPillTintState.Invalid;
             return;
         }
 
-        IslandPill.ClearValue(Border.BackgroundProperty);
-        IslandPill.ClearValue(Border.CornerRadiusProperty);
-        IslandPill.ClearValue(Border.BorderThicknessProperty);
-        IslandPill.ClearValue(Border.BorderBrushProperty);
+        IslandHost.SetDetached(false);
+        IslandPopup.VerticalOffset = IslandJoinedPopupOffsetDip;
+        IslandPillClearLocalChrome();
         _closedPillTintState = ClosedPillTintState.Invalid;
         // Back to the collapsed indicator: restore the subtle session tint (or the style fill).
         UpdateClosedIslandPillFill();
     }
 
+    private void IslandPillClearLocalChrome()
+    {
+        IslandPill.ClearValue(Border.BackgroundProperty);
+        IslandPill.ClearValue(Border.CornerRadiusProperty);
+        IslandPill.ClearValue(Border.BorderThicknessProperty);
+        IslandPill.ClearValue(Border.BorderBrushProperty);
+    }
     /// <summary>
     /// Paints the joined pill's 1 DIP stroke with the panel rim's top color, so the fillet arc
     /// and the pill side meet without a color step. Re-applied when the album tint changes.
@@ -2329,8 +2394,6 @@ public partial class TopBarWindow
         IslandHost.ApplySurface();
         IslandHost.RefreshThemeRim();
         IslandHost.RefreshThemeRows();
-        IslandPill.Background = FlyoutSurface.CreateTinted(IslandHost.SurfaceTint, IslandFlyout.JoinTintAmount);
-        ApplyIslandJoinRim();
     }
 
     private void OnIslandSurfaceTintChanged(object? sender, EventArgs e)

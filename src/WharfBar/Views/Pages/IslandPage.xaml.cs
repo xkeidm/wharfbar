@@ -33,6 +33,7 @@ public partial class IslandPage : Page
         ColorModeCombo.SelectionChanged += OnColorModeChanged;
         IdleLabelCombo.SelectionChanged += OnIdleLabelChanged;
         WallpaperTransitionCombo.SelectionChanged += OnWallpaperTransitionChanged;
+        HubLayoutCombo.SelectionChanged += OnHubLayoutChanged;
         WallpaperRespectToggle.Checked += OnWallpaperRespectChanged;
         WallpaperRespectToggle.Unchecked += OnWallpaperRespectChanged;
         WallpaperAccentToggle.Checked += OnWallpaperAccentChanged;
@@ -103,6 +104,7 @@ public partial class IslandPage : Page
         WallpaperRespectToggle.IsChecked = island.WallpaperRespectSystemAnimation;
         WallpaperAccentToggle.IsChecked = island.WallpaperAccent;
         WharfBeingTabToggle.IsChecked = island.WharfBeingTab;
+        HubLayoutCombo.SelectedIndex = IslandNormalizer.IsRailLayout(island.HubLayout) ? 1 : 0;
         WallpaperAccentTitleText.Text = LocalizationService.Get("Island_WallpaperAccent_Title");
         WallpaperAccentDescriptionText.Text = LocalizationService.Get("Island_WallpaperAccent_Description");
         UpdateWallpaperAnimationState();
@@ -244,6 +246,23 @@ public partial class IslandPage : Page
         }
 
         Cfg.Island.WharfBeingTab = WharfBeingTabToggle.IsChecked == true;
+        SaveAndApply();
+    }
+
+    /// <summary>
+    /// Hub tab presentation: the segmented icon row above the body or the left icon rail. The
+    /// island applies it the next time the panel opens (settings and the panel are separate windows).
+    /// </summary>
+    private void OnHubLayoutChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || HubLayoutCombo.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        Cfg.Island.HubLayout = HubLayoutCombo.SelectedIndex == 1
+            ? IslandConfig.HubLayoutRail
+            : IslandConfig.HubLayoutSegmented;
         SaveAndApply();
     }
 
