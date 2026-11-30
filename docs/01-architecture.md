@@ -196,7 +196,7 @@ IslandFlyout.xaml(.cs) # Island hub panel: tab strip (Clipboard / Wallpaper / Mu
  ClipboardMessageWindow.cs # clipboard-change listener (message-only HwndSource; WM_CLIPBOARDUPDATE) — ADR-010
  IslandPruner.cs # the island's PURE core: accept/dedupe/prune/search/preview/drop name — ADR-010
  IslandStore.cs # atomic write of %AppData%/WharfBar/island.json + %AppData%/WharfBar/Drop — ADR-010
- IslandHub.cs # hub tab enum + config normalize/resolve (Music-unavailable → Clipboard; flag gating in TopBarWindow) — unit tested
+ IslandHub.cs # hub tab enum + config normalize/resolve (Music-unavailable → Clipboard; flag gating in TopBarWindow) + the open pill's glyph/display-name mapping — unit tested
  ScreenSampler.cs # picker math: pure TryCropBox (centre-clamped 13×13 BGRA crop, size-guarded) / TrySample live-box fallback + AverageBgra (test seam); GDI via ScreenBitBlt
  WallpaperCatalog.cs # PURE merge/list of bundled + AppData wallpaper paths (.jpg/.jpeg/.png/.webp)
  WallpaperAccent.cs # PURE-ish: decode wallpaper → IslandPalette.Dominant → luminance window
@@ -221,7 +221,7 @@ IslandFlyout.xaml(.cs) # Island hub panel: tab strip (Clipboard / Wallpaper / Mu
  WindowCensus.cs # a single EnumWindows for all docks (3 s) + pid path cache
  MinimizedWindowsSource.cs # the minimized subset from the WindowCensus table
  DockWindowPicker.cs # PURE window selection for a dock box: this monitor, open before minimized, 8 cap — unit tested
- DockHoverCard.cs # pure composition of the dock hover/sticky card (app header + titled window rows; no screen previews)
+ DockHoverCard.cs # pure composition of the dock hover/sticky card (app header + titled window rows, app-name suffix stripped; no screen previews)
  DockAppsComposer.cs # taskbar pins on the left (read-only) + dock.items, unpinned running apps on the right
  TaskbarPinnedAppsSource.cs # read-only scan of User Pinned\TaskBar *.lnk; no writing
  DockStripBuilder.cs # adds a 1 px separator slot on section changes
@@ -504,7 +504,7 @@ Gallery UI still shows separate light and dark thumbnails; pairing is backend-on
 | `Native/WindowEventHook.cs` | Out-of-context `SetWinEventHook` (`EVENT_SYSTEM_MOVESIZEEND`, `EVENT_OBJECT_SHOW`); documented WinEvents, nothing injected |
 | `Services/StripIntrusionPolicy.cs` | **Pure** strip-intrusion decision (physical-pixel rects): clamp target y or no-op — unit tested |
 | `Services/TopBarStripGuard.cs` | App-wide strip guard: hook → deferred rect check → one async `SetWindowPos` push; coalesced sweep |
-| `Services/IslandHub.cs` | Tab enum + config normalization |
+| `Services/IslandHub.cs` | Tab enum + config normalization + open-pill glyph/name mapping |
 | `Native/ScreenBitBlt.cs` | GDI capture (`BitBlt` + `GetDIBits`, top-down BGRA): `TryCapture` / `TryCaptureRect`; no `GetPixel` |
 | `Views/ColorPickerWindow.xaml(.cs)` | Screen color picker overlay: fullscreen monitor topmost, cursor-centred loupe + HEX/hint card, `Settled`/`Cancelled`; a frozen BitBlt frame is captured before the dim mask shows; Esc cancels through a temporary global `VK_ESCAPE` hotkey (keyboard focus is the fallback) |
 | `Services/ColorPickerLayout.cs` | Pure placement: loupe centred on the cursor, info card below (flipped above near the bottom; both clamped inside the monitor) — unit tested |

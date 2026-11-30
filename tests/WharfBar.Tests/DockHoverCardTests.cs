@@ -96,6 +96,52 @@ public class DockHoverCardTests
         Assert.Equal("App", model.AppTitle);
     }
 
+    [Fact]
+    public void Compose_StripsTheAppNameSuffixFromTitles()
+    {
+        // Explorer windows are titled "<folder> - File Explorer"; the header already says
+        // "File Explorer", so the rows show the folder names only.
+        DockHoverCardModel model = DockHoverCardModel.Compose(
+            "File Explorer",
+            [Window(1, "Documents - File Explorer"), Window(2, "Downloads - File Explorer")],
+            Untitled);
+
+        Assert.Equal(["Documents", "Downloads"], model.Rows.Select(static row => row.Title));
+    }
+
+    [Fact]
+    public void Compose_KeepsTitlesWithoutTheAppSuffix()
+    {
+        DockHoverCardModel model = DockHoverCardModel.Compose(
+            "Notepad",
+            [Window(1, "notes.txt"), Window(2, "Untitled - Paint")],
+            Untitled);
+
+        Assert.Equal(["notes.txt", "Untitled - Paint"], model.Rows.Select(static row => row.Title));
+    }
+
+    [Fact]
+    public void Compose_KeepsATitleThatIsOnlyTheAppName()
+    {
+        // Never shorten a row to an empty string: "File Explorer" alone is the whole title.
+        DockHoverCardModel model = DockHoverCardModel.Compose(
+            "File Explorer",
+            [Window(1, "File Explorer")],
+            Untitled);
+
+        Assert.Equal(["File Explorer"], model.Rows.Select(static row => row.Title));
+    }
+
+    [Fact]
+    public void ShortenWindowTitle_IsCaseInsensitiveAndUsesTheLastSeparator()
+    {
+        Assert.Equal("Belgeler", DockHoverCardModel.ShortenWindowTitle("Belgeler - dosya gezgini", "Dosya Gezgini"));
+        Assert.Equal("a - b", DockHoverCardModel.ShortenWindowTitle("a - b - Dosya Gezgini", "Dosya Gezgini"));
+        Assert.Equal("Belgeler", DockHoverCardModel.ShortenWindowTitle("  Belgeler  -  Dosya Gezgini  ", "Dosya Gezgini"));
+        Assert.Equal("Belgeler - Dosya Gezgini", DockHoverCardModel.ShortenWindowTitle("Belgeler - Dosya Gezgini", "Paint"));
+        Assert.Equal("Belgeler - Dosya Gezgini", DockHoverCardModel.ShortenWindowTitle("Belgeler - Dosya Gezgini", "  "));
+    }
+
     private static AppWindowInfo Window(int handle, string title) =>
         new((IntPtr)handle, title, 42, IsMinimized: false);
 }

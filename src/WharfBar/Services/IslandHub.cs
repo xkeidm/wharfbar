@@ -1,4 +1,5 @@
 using WharfBar.Models;
+using WharfBar.Resources;
 
 namespace WharfBar.Services;
 
@@ -53,6 +54,36 @@ internal static class IslandHub
         IslandHubTab.ColorPicker => IslandConfig.HubTabColorPicker,
         IslandHubTab.WharfBeing => IslandConfig.HubTabBeing,
         _ => IslandConfig.HubTabClipboard,
+    };
+
+    /// <summary>
+    /// Segoe Fluent Icons glyph the joined pill shows for <paramref name="tab"/> while the panel is
+    /// open: the open pill is icon-only (the panel's own tab strip names the tabs), so the pill
+    /// mirrors the tab the user is on. Kept in sync with the tab-strip glyphs in IslandFlyout.xaml.
+    /// </summary>
+    internal static string Glyph(IslandHubTab tab) => tab switch
+    {
+        IslandHubTab.Wallpaper => "\uE91B",
+        IslandHubTab.Music => "\uE90C",
+        IslandHubTab.Shelf => "\uE8B7",
+        IslandHubTab.Prompter => "\uE720",
+        IslandHubTab.Camera => "\uE722",
+        IslandHubTab.ColorPicker => "\uE790",
+        IslandHubTab.WharfBeing => "\uE81C",
+        _ => "\uE8C8",
+    };
+
+    /// <summary>Localized tab name: the open pill's automation name and tooltip (never a caption).</summary>
+    internal static string DisplayName(IslandHubTab tab) => tab switch
+    {
+        IslandHubTab.Wallpaper => Strings.IslandHub_Wallpaper,
+        IslandHubTab.Music => Strings.Island_Music,
+        IslandHubTab.Shelf => Strings.IslandHub_Shelf,
+        IslandHubTab.Prompter => Strings.IslandHub_Prompter,
+        IslandHubTab.Camera => Strings.Island_Camera,
+        IslandHubTab.ColorPicker => Strings.IslandHub_Color,
+        IslandHubTab.WharfBeing => Strings.IslandHub_Being,
+        _ => Strings.Island_Clipboard,
     };
 
     /// <summary>

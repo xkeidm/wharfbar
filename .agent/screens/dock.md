@@ -103,7 +103,10 @@ is 25 DIP and scales with DPI. The system tooltip is switched off for the hovere
 card timer starts (system balloon 250 ms, hover card 220 ms): closing it once the card is open is too late,
 the queued balloon lands over the card. It comes back when the card closes or the card never opened.
 The card has no frame and no top light line. The card shows the app icon + name (single window) or a
-titled list (2+ windows) - it draws no screen previews (removed 2026-11-26).
+titled list (2+ windows) - it draws no screen previews (removed 2026-11-26). A row title drops the
+` - <app name>` suffix Windows appends when it repeats the header (`DockHoverCard.ShortenWindowTitle`):
+`Belgeler - Dosya Gezgini` under the `Dosya Gezgini` header reads `Belgeler`, so the rows show the
+document/folder instead of repeating the app name; a title that is only the app name stays whole.
 `DockMagnification` / `DockStripLayout` stay pure and tested; the live strip pushes `MaxScale = 1`.
 The window is `PlateWidth` / `PlateHeight` (an empty dock budgets one button). No `SetWindowPos` on hover.
 There is no ScrollViewer — a large number of icons is clipped to the window width. `dock.magnification` stays in JSON and is read, and is not applied.

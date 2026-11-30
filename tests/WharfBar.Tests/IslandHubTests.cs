@@ -1,5 +1,6 @@
 using System;
 using WharfBar.Models;
+using WharfBar.Resources;
 using WharfBar.Services;
 using Xunit;
 
@@ -147,5 +148,29 @@ public class IslandHubTests
 
         // No session: no Music tab either.
         Assert.False(IslandHub.IsTabVisible(IslandHubTab.Music, all with { MusicAvailable = false }));
+    }
+    [Fact]
+    public void EveryTab_HasAnIconAndALocalizedName()
+    {
+        var glyphs = new HashSet<string>(StringComparer.Ordinal);
+        foreach (IslandHubTab tab in Enum.GetValues<IslandHubTab>())
+        {
+            string glyph = IslandHub.Glyph(tab);
+            string name = IslandHub.DisplayName(tab);
+
+            Assert.False(string.IsNullOrWhiteSpace(glyph), $"tab {tab} needs a glyph");
+            Assert.False(string.IsNullOrWhiteSpace(name), $"tab {tab} needs a name");
+            Assert.True(glyphs.Add(glyph), $"tab {tab} reuses glyph U+{(int)glyph[0]:X4}");
+        }
+    }
+
+    [Fact]
+    public void Glyph_And_DisplayName_FollowTheTab()
+    {
+        // The open pill mirrors the panel's tab; the XAML strip uses the same glyphs.
+        Assert.Equal("\uE91B", IslandHub.Glyph(IslandHubTab.Wallpaper));
+        Assert.Equal("\uE8C8", IslandHub.Glyph(IslandHubTab.Clipboard));
+        Assert.Equal("\uE81C", IslandHub.Glyph(IslandHubTab.WharfBeing));
+        Assert.Equal(Strings.IslandHub_Being, IslandHub.DisplayName(IslandHubTab.WharfBeing));
     }
 }

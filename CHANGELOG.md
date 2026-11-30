@@ -8,6 +8,22 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- **The dock hover/sticky card rows drop the repeated app name.** Windows appends ` - <app>` to
+  every window title (`Belgeler - Dosya Gezgini`), so a multi-window list repeated the app name on
+  each row under a header that already names it; the rows now show the document/folder part
+  (`Belgeler`, `wharfbar`) and keep a title that is only the app name whole
+  (`DockHoverCard.ShortenWindowTitle`, unit tested).
+- **The island pill is icon-only while the panel is open.** The joined pill collapses to the active
+  hub tab's glyph (44 DIP, no caption/title/meter/cover/satellites) and the panel's own tab strip
+  keeps the names; switching tabs swaps the glyph, and opening/closing morphs the width and padding
+  through the shared pill animation (`IslandHub.Glyph` / `DisplayName`, unit tested). A click on the
+  pill still collapses the island.
+- **The dock plate is less transparent.** The `tint` backdrop's default opacity moves 40 % → 65 %
+  (`TopBarBackgroundModes.DefaultOpacity`): the wallpaper now shows through at ~35 % instead of
+  ~60 %. Settings → Dock keeps the per-user opacity slider.
+
 ## [1.0.0-beta.9] — 2026-11-30
 
 ### Added

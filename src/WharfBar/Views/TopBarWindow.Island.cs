@@ -29,6 +29,17 @@ public partial class TopBarWindow
     /// <summary>Grid margin on each side. Counted so the title ellipsizes before the chip meets a cluster.</summary>
     private const double IslandContentInsetDip = 10;
     private const double IslandSatelliteDip = 24;
+
+    /// <summary>
+    /// The joined pill's icon-only width while the panel is open. The panel's tab strip carries
+    /// every label, so the open pill collapses to one glyph (the tab the panel is on) and reads as
+    /// the panel's compact handle: click still collapses the island.
+    /// </summary>
+    private const double IslandOpenPillDip = 44;
+
+    /// <summary>Horizontal padding of the icon-only open pill (the closed pill keeps the style's 16).</summary>
+    private const double IslandOpenPillPadDip = 12;
+
     private const string GlyphClipboard = "\uE8C8";
     private const string GlyphMusic = "\uE90C";
     private const string GlyphBrightness = "\uE706";
@@ -103,6 +114,9 @@ public partial class TopBarWindow
     private DropShadowEffect? _islandDragGlow;
     private string? _islandIdleCaptionText;
     private IslandPillFace? _shownFace;
+    // The open panel owns the labels: while it is joined the pill is icon-only (the active tab's
+    // glyph), and the presence/media pipeline must not repaint a caption back onto it.
+    private bool _islandPillIconOnly;
     private string? _islandTip;
     private string _faceTitle = string.Empty;
     private double _faceBar = double.NaN;
@@ -894,6 +908,11 @@ public partial class TopBarWindow
 
         cfg.HubTab = value;
         _config.Save(_config.Current);
+        if (IslandPopup.IsOpen)
+        {
+            // The open pill mirrors the tab the panel now shows (icon only, no label).
+            ApplyIslandOpenPill(tab);
+        }
     }
 
     /// <summary>
@@ -1325,6 +1344,14 @@ public partial class TopBarWindow
             return;
         }
 
+        // The open panel is the labelled surface; the joined pill stays icon-only. Every face
+        // push re-asserts it (cheap, and it recovers the pill after the drag chrome released).
+        if (_islandPillIconOnly || IslandPopup.IsOpen)
+        {
+            ApplyIslandOpenPill(IslandHost.CurrentHubTab);
+            return;
+        }
+
         ApplyIslandContentChrome(snap.Face);
         IslandGlyph.Text = snap.Face switch
         {
@@ -1419,6 +1446,86 @@ public partial class TopBarWindow
         // popup can take the pointer from the pill; a raw IsMouseOver would flicker the width.
         double hover = !_islandDragActive && IsPointerOverIsland() ? IslandHoverDip : 0;
         AnimatePillWidth(Math.Max(IslandIdleDip, content) + hover);
+    }
+
+    /// <summary>
+    /// The joined pill while the panel is open: one glyph (the tab the panel shows), no caption,
+    /// title, meter, cover or satellites. The panel's own tab strip carries the names, so the pill
+    /// reads as the panel's compact handle and a click still collapses the island. The width and
+    /// padding morph through the shared width animation (reduced-motion gated), so opening and
+    /// closing the panel glides instead of snapping.
+    /// </summary>
+    private void ApplyIslandOpenPill(IslandHubTab tab)
+    {
+        if (_islandDragActive)
+        {
+            // Drag chrome owns the pill; EndIslandDrag re-runs the pipeline that calls back here.
+            return;
+        }
+
+        bool wasIconOnly = _islandPillIconOnly;
+        _islandPillIconOnly = true;
+        HideMeter();
+        ShowIdleChrome(showLabel: false);
+        IslandCoverImage.Source = null;
+        IslandCoverThumb.Visibility = Visibility.Collapsed;
+        IslandCamera.Visibility = Visibility.Collapsed;
+        CollapseIslandSatellite(IslandSatelliteFirst);
+        CollapseIslandSatellite(IslandSatelliteSecond);
+        IslandGlyph.Visibility = Visibility.Visible;
+
+        string glyph = IslandHub.Glyph(tab);
+        if (!string.Equals(IslandGlyph.Text, glyph, StringComparison.Ordinal))
+        {
+            IslandGlyph.Text = glyph;
+            if (wasIconOnly)
+            {
+                // Tab switch while open: a short dip keeps the glyph swap from popping.
+                FadeFrom(
+                    IslandContent,
+                    IslandMotion.ContentFromOpacity,
+                    IslandMotion.Gate(IslandMotion.ContentFadeMs, SystemParameters.ClientAreaAnimation));
+            }
+        }
+
+        string name = IslandHub.DisplayName(tab);
+        AutomationProperties.SetName(IslandPill, name);
+        if (!string.Equals(name, _islandTip, StringComparison.Ordinal))
+        {
+            _islandTip = name;
+            SetPlainToolTip(IslandPill, name);
+        }
+
+        // The closed pill's style MinWidth (108) and 16 DIP padding would clamp the icon-only
+        // width; the open pill carries an explicit compact width with its own padding instead.
+        IslandPill.MinWidth = 0;
+        IslandPill.Padding = new Thickness(IslandOpenPillPadDip, 0, IslandOpenPillPadDip, 0);
+        AnimatePillWidth(IslandOpenPillDip);
+        if (!wasIconOnly)
+        {
+            FadeFrom(
+                IslandContent,
+                IslandMotion.ContentFromOpacity,
+                IslandMotion.Gate(IslandMotion.ContentFadeMs, SystemParameters.ClientAreaAnimation));
+        }
+    }
+
+    /// <summary>
+    /// Leaves the icon-only open state and repaints the closed pill for the current presence. The
+    /// content fades back in while the width grows back, so a wider caption never spills out of a
+    /// still-narrow pill.
+    /// </summary>
+    private void LeaveIslandOpenPill()
+    {
+        if (!_islandPillIconOnly)
+        {
+            return;
+        }
+
+        _islandPillIconOnly = false;
+        IslandPill.ClearValue(Border.PaddingProperty);
+        UpdateIslandPill();
+        FadeFrom(IslandContent, 0, IslandMotion.Gate(IslandMotion.ContentFadeMs, SystemParameters.ClientAreaAnimation));
     }
 
     private bool TryShowTitle(
@@ -1856,6 +1963,8 @@ public partial class TopBarWindow
             PresentIslandBody(_presence.View, _islandFocusMusic);
         }
 
+        // The joined pill collapses to the active tab's icon (the panel strip owns the labels).
+        ApplyIslandOpenPill(IslandHost.CurrentHubTab);
         TryRevealIsland();
     }
 
@@ -1867,6 +1976,7 @@ public partial class TopBarWindow
         SyncIslandHoverWatch();
         IslandHost.OnPanelClosed();
         SetIslandJoined(false);
+        LeaveIslandOpenPill();
         SetIslandToolTipsEnabled(true);
         // A close can land while the drag is still on the pill (for example a cancel/close
         // animation that a quick re-enter raced). Re-arm the preview so the drag keeps its

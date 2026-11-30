@@ -38,7 +38,9 @@ internal sealed class DockHoverCardModel
     /// <summary>
     /// Builds the card for <paramref name="windows"/>. The list is capped at
     /// <see cref="DockWindowPicker.MaxWindows"/> rows; an empty window title becomes
-    /// <paramref name="untitledTitle"/> (the localized "Untitled window" copy).
+    /// <paramref name="untitledTitle"/> (the localized "Untitled window" copy). A title that only
+    /// repeats the app name after Windows' " - " separator ("Belgeler - Dosya Gezgini") is
+    /// reduced to the document/folder part, because the header already names the app.
     /// </summary>
     internal static DockHoverCardModel Compose(
         string? appTitle,
@@ -57,9 +59,46 @@ internal sealed class DockHoverCardModel
             string title = window.Title?.Trim() ?? string.Empty;
             rows.Add(new DockHoverCardRow(
                 window.Handle,
-                title.Length == 0 ? fallback : title));
+                title.Length == 0 ? fallback : ShortenWindowTitle(title, header)));
         }
 
         return new DockHoverCardModel(header, rows);
+    }
+
+    /// <summary>
+    /// Drops the " - AppName" suffix Windows appends to a window title when the app name is
+    /// already the card's header: "Belgeler - Dosya Gezgini" (header "Dosya Gezgini") becomes
+    /// "Belgeler". The comparison is case-insensitive, the separator is the last " - " in the
+    /// title, and a title that would become empty (the window is only the app name) is kept whole
+    /// so a row is never blank.
+    /// </summary>
+    internal static string ShortenWindowTitle(string title, string appTitle)
+    {
+        string full = title?.Trim() ?? string.Empty;
+        string app = appTitle?.Trim() ?? string.Empty;
+        if (full.Length == 0 || app.Length == 0)
+        {
+            return full;
+        }
+
+        if (full.Length <= app.Length + 3)
+        {
+            return full;
+        }
+
+        int separator = full.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (separator <= 0)
+        {
+            return full;
+        }
+
+        string suffix = full[(separator + 3)..].Trim();
+        if (!string.Equals(suffix, app, StringComparison.OrdinalIgnoreCase))
+        {
+            return full;
+        }
+
+        string document = full[..separator].Trim();
+        return document.Length == 0 ? full : document;
     }
 }

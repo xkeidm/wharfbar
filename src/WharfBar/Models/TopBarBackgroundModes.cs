@@ -5,7 +5,7 @@ internal static class TopBarBackgroundModes
     internal const string Mica = "mica";
     internal const string Transparent = "transparent";
     internal const string Tint = "tint";
-    internal const int DefaultOpacity = 40;
+    internal const int DefaultOpacity = 65;
     internal const int MinOpacity = 0;
     internal const int MaxOpacity = 100;
 
