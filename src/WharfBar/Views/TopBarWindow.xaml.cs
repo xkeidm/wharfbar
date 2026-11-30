@@ -30,6 +30,9 @@ public partial class TopBarWindow : Window
     private const double BarHeightDip = 30d;
     private const string AppBarCallbackName = "WharfBarAppBarMessage";
 
+    /// <summary>Stale WharfBeing data keeps its slot but dims (theme brushes stay live).</summary>
+    private const double WharfBeingStaleOpacity = 0.55;
+
     private const WindowBackdropType Backdrop = WindowBackdropType.Mica;
     private const DwmCornerPreference Corners = DwmCornerPreference.DoNotRound;
 
@@ -61,6 +64,8 @@ public partial class TopBarWindow : Window
     private bool _mediaActive;
     private bool _mediaClosePending;
     private bool _clockClosePending;
+    private bool _wharfBeingVisible;
+    private bool _wharfBeingClosePending;
 
     /// <summary>
     /// Set by the logo's left-button press; <see cref="_appMenuWasOpenOnPress"/> remembers whether
@@ -165,6 +170,7 @@ public partial class TopBarWindow : Window
             [TopBarStatusItemIds.Brightness] = BrightnessButton,
             [TopBarStatusItemIds.Media] = MediaButton,
             [TopBarStatusItemIds.Network] = NetworkButton,
+            [TopBarStatusItemIds.WharfBeing] = WharfBeingButton,
             [TopBarStatusItemIds.Battery] = BatteryGroup,
         };
         ApplyStatusItemLayout();
@@ -258,6 +264,12 @@ public partial class TopBarWindow : Window
             OnMediaChanged(this, EventArgs.Empty);
         }
 
+        // WharfBeing screen time: a global summary, so every monitor's bar can show it (unlike the
+        // primary-only tray mirror / island). Hidden until a usable summary exists.
+        _engine.WharfBeing.Changed += OnWharfBeingChanged;
+        WharfBeingHost.Attach(_engine.WharfBeing);
+        ApplyWharfBeing(_engine.WharfBeing.Snapshot);
+
         AttachIsland();
 
         // System tray mirrors only on the primary bar (ADR-009): secondary bars keep the
@@ -298,6 +310,8 @@ public partial class TopBarWindow : Window
         VolumeButton.PreviewMouseLeftButtonUp += OnVolumeClick;
         BrightnessButton.PreviewMouseLeftButtonUp += OnBrightnessClick;
         MediaButton.PreviewMouseLeftButtonUp += OnMediaClick;
+        WharfBeingButton.PreviewMouseLeftButtonUp += OnWharfBeingClick;
+        WharfBeingButton.MouseRightButtonUp += OnWharfBeingRightClick;
         DateTimeButton.PreviewMouseLeftButtonUp += OnDateTimeClick;
         NotificationsButton.PreviewMouseLeftButtonUp += OnNotificationsClick;
         ClockPanelHost.OpenCenterRequested += OnClockPanelOpenCenter;
@@ -312,6 +326,7 @@ public partial class TopBarWindow : Window
         BrightnessHost.KeyDown += OnFlyoutHostKeyDown;
         MediaHost.KeyDown += OnFlyoutHostKeyDown;
         ClockPanelHost.KeyDown += OnFlyoutHostKeyDown;
+        WharfBeingHost.KeyDown += OnFlyoutHostKeyDown;
     }
 
     /// <summary>
@@ -323,7 +338,8 @@ public partial class TopBarWindow : Window
     private void OnTopBarPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (!QuickSettingsPopup.IsOpen && !BrightnessPopup.IsOpen && !MediaPopup.IsOpen
-            && !IslandPopup.IsOpen && !ClockPopup.IsOpen && !TrayOverflowPopup.IsOpen)
+            && !IslandPopup.IsOpen && !ClockPopup.IsOpen && !TrayOverflowPopup.IsOpen
+            && !WharfBeingPopup.IsOpen)
         {
             return;
         }
@@ -335,7 +351,8 @@ public partial class TopBarWindow : Window
                 || IsWithin(hit, MediaHost)
                 || IsWithin(hit, IslandHost)
                 || IsWithin(hit, ClockPanelHost)
-                || IsWithin(hit, TrayOverflowHost))
+                || IsWithin(hit, TrayOverflowHost)
+                || IsWithin(hit, WharfBeingHost))
             {
                 return;
             }
@@ -345,6 +362,7 @@ public partial class TopBarWindow : Window
                 || IsWithin(hit, NetworkButton)
                 || IsWithin(hit, BrightnessButton)
                 || IsWithin(hit, MediaButton)
+                || IsWithin(hit, WharfBeingButton)
                 || IsWithin(hit, IslandPill)
                 || IsWithin(hit, DateTimeButton)
                 || IsWithin(hit, TrayOverflowButton))
@@ -961,6 +979,67 @@ public partial class TopBarWindow : Window
         AnimateFlyoutOpen(MediaHost);
     }
 
+    private void OnWharfBeingClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        ToggleWharfBeingFlyout();
+    }
+
+    /// <summary>
+    /// Right click on the WharfBeing slot opens the same flyout (it must not fall through to the
+    /// strip's item-catalog menu). Handled stops that menu before it sees the event.
+    /// </summary>
+    private void OnWharfBeingRightClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        ToggleWharfBeingFlyout();
+    }
+
+    private void ToggleWharfBeingFlyout()
+    {
+        if (WharfBeingPopup.IsOpen)
+        {
+            CloseWharfBeing();
+            return;
+        }
+
+        CancelPendingClose(WharfBeingHost, ref _wharfBeingClosePending);
+        CloseFlyouts();
+        // OnFlyoutOpened performs the on-demand summary read before the panel paints.
+        WharfBeingPopup.IsOpen = true;
+    }
+
+    private void CloseWharfBeing(bool animate = true)
+    {
+        if (!WharfBeingPopup.IsOpen)
+        {
+            _wharfBeingClosePending = false;
+            return;
+        }
+
+        if (animate && !_wharfBeingClosePending)
+        {
+            _wharfBeingClosePending = true;
+            AnimateFlyoutClose(WharfBeingHost, () =>
+            {
+                _wharfBeingClosePending = false;
+                WharfBeingPopup.IsOpen = false;
+            });
+        }
+        else
+        {
+            CancelPendingClose(WharfBeingHost, ref _wharfBeingClosePending);
+            WharfBeingPopup.IsOpen = false;
+        }
+    }
+
+    private void OnWharfBeingPopupOpened(object sender, EventArgs e)
+    {
+        CancelPendingClose(WharfBeingHost, ref _wharfBeingClosePending);
+        WharfBeingHost.OnFlyoutOpened();
+        AnimateFlyoutOpen(WharfBeingHost);
+    }
+
     /// <summary>
     /// Island service. The name is deliberately <c>Island</c>, not <c>IslandService</c>: in C#, when a property's
     /// name is the same as a type name, that name in the class body binds to the property and type
@@ -996,6 +1075,7 @@ public partial class TopBarWindow : Window
         CloseMedia(animate);
         CloseClockPanel(animate);
         CloseTrayOverflowBox(animate);
+        CloseWharfBeing(animate);
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
@@ -1079,12 +1159,14 @@ public partial class TopBarWindow : Window
         QuickSettingsHost.Detach();
         MediaHost.Detach();
         BrightnessHost.Detach();
+        WharfBeingHost.Detach();
         DetachIsland();
         _engine.Status.Changed -= OnStatusChanged;
         _engine.SystemStats.Changed -= OnSystemStatsChanged;
         _engine.Volume.Changed -= OnVolumeChanged;
         _engine.Media.Changed -= OnMediaChanged;
         _engine.Media.SessionsChanged -= OnMediaSessionsChanged;
+        _engine.WharfBeing.Changed -= OnWharfBeingChanged;
         if (Monitor.IsPrimary)
         {
             _engine.TrayMirror.Changed -= OnTrayMirrorChanged;
@@ -1286,6 +1368,43 @@ public partial class TopBarWindow : Window
         NoteIslandMedia(apply: true);
     }
 
+    private void OnWharfBeingChanged(object? sender, EventArgs e)
+        => ApplyWharfBeing(_engine.WharfBeing.Snapshot);
+
+    /// <summary>
+    /// Paints the WharfBeing status slot. The item is visible only while a usable summary exists:
+    /// a missing/invalid file, an older-than-24 h summary, or "WharfBeing is running but has not
+    /// published yet" all hide it (the same rule as <c>media</c> without a session). Data older than
+    /// 3 minutes stays visible but dimmed, with a tooltip that says the tracker may not be running.
+    /// </summary>
+    private void ApplyWharfBeing(WharfBeingSnapshot snapshot)
+    {
+        _wharfBeingVisible = snapshot.HasData;
+        if (_wharfBeingVisible)
+        {
+            string duration = WharfBeingSummaryParser.FormatDuration(
+                snapshot.TodaySeconds,
+                Strings.WharfBeing_HourShort,
+                Strings.WharfBeing_MinuteShort);
+            WharfBeingText.Text = duration;
+            SetPlainToolTip(WharfBeingButton, snapshot.IsStale
+                ? (snapshot.IsRunning
+                    ? Strings.WharfBeing_Tooltip_Stale
+                    : Strings.WharfBeing_Tooltip_StaleNotRunning)
+                : string.Format(Strings.WharfBeing_Tooltip, duration));
+
+            // Dim only (the glyph/text brushes stay live theme references, so a light/dark swap
+            // still repaints them). Absence is handled by visibility, not opacity.
+            WharfBeingButton.Opacity = snapshot.IsStale ? WharfBeingStaleOpacity : 1.0;
+        }
+        else
+        {
+            WharfBeingButton.Opacity = 1.0;
+        }
+
+        ApplyStatusItemLayout();
+    }
+
     private static string BuildMediaTooltip(MediaSnapshot snapshot)
     {
         if (!snapshot.HasSession)
@@ -1338,6 +1457,7 @@ public partial class TopBarWindow : Window
                 TopBarStatusItemIds.Battery => _batteryPresent,
                 TopBarStatusItemIds.Volume => _volumeAvailable,
                 TopBarStatusItemIds.Media => _mediaActive,
+                TopBarStatusItemIds.WharfBeing => _wharfBeingVisible,
                 _ => true,
             };
             el.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -1581,6 +1701,7 @@ public partial class TopBarWindow : Window
         TopBarStatusItemIds.Network => Strings.TopBar_Network,
         TopBarStatusItemIds.Battery => Strings.TopBar_Battery,
         TopBarStatusItemIds.Media => Strings.TopBar_Media,
+        TopBarStatusItemIds.WharfBeing => Strings.TopBar_WharfBeing,
         _ => id,
     };
 
@@ -1759,6 +1880,18 @@ public partial class TopBarWindow : Window
             return;
         }
 
+        // The wallpaper can only refine a palette that exists. On the first pass (startup, a
+        // background/theme switch) paint the theme base now: the strip sample is async, and a
+        // wallpaper the sampler cannot read must never leave the Bar.* keys undefined — the bar's
+        // own DynamicResource references (logo fill, island pill caption/plate) would then fall
+        // back to defaults (invisible logo, default-black "Pano" caption on a dark bar).
+        // Applied once per forced pass, not per watch tick: `_appliedWallpaperTone` is set from
+        // here on, so the 3 s watch does not flash the theme palette over a measured tone.
+        if (_appliedWallpaperTone is null)
+        {
+            ApplyWallpaperBarPalette(null, BarTextTone.FollowTheme);
+        }
+
         _ = Dispatcher.BeginInvoke(SampleWallpaperStrip, DispatcherPriority.Background);
     }
 
@@ -1821,7 +1954,9 @@ public partial class TopBarWindow : Window
         string? path = _wallpaper?.TryGetDesktopWallpaperPath() ?? TrySpiWallpaperPath();
         if (string.IsNullOrWhiteSpace(path))
         {
-            // No readable SPI wallpaper → keep the theme palette.
+            // No readable SPI wallpaper → the bar keeps the theme palette.
+            _wallpaperSampledPath = null;
+            _wallpaperSampledLuma = null;
             ApplyWallpaperBarPalette(null, BarTextTone.FollowTheme);
             return;
         }
@@ -1839,7 +1974,6 @@ public partial class TopBarWindow : Window
         }
 
         _wallpaperSampling = true;
-        _wallpaperSampledPath = path;
         double stripFraction = ComputeStripFraction();
         _ = SampleWallpaperLumaAsync(path, stripFraction);
     }
@@ -1906,27 +2040,49 @@ public partial class TopBarWindow : Window
 
     private async Task SampleWallpaperLumaAsync(string path, double stripFraction)
     {
+        double? luma = null;
         try
         {
-            double? luma = await Task.Run(() => DecodeAndSample(path, stripFraction));
-            if (luma is { } value)
-            {
-                _wallpaperSampledLuma = value;
-            }
+            luma = await Task.Run(() => DecodeAndSample(path, stripFraction));
+        }
+        catch (Exception ex)
+        {
+            // DecodeAndSample already swallows unreadable files; this keeps a background failure
+            // from escaping the fire-and-forget task (the bar still has to paint a palette).
+            Debug.WriteLine($"WharfBar: wallpaper luma sample failed — {ex.Message}");
         }
         finally
         {
             _wallpaperSampling = false;
         }
 
-        // The bar could have switched to Mica/Tint while the decode ran; only surface the
-        // tone when the wallpaper-driven mode is still active (next refresh fixes the rest).
+        // The sample memo is per path, so commit it only for a measured strip: a failed sample
+        // must not leave an older path's luma behind for the next cache compare to reuse.
+        if (luma is { } measured)
+        {
+            _wallpaperSampledPath = path;
+            _wallpaperSampledLuma = measured;
+        }
+        else
+        {
+            _wallpaperSampledPath = null;
+            _wallpaperSampledLuma = null;
+        }
+
+        // The bar could have switched to Mica/Tint while the decode ran; only surface the tone
+        // when the wallpaper-driven mode is still active (next refresh fixes the rest). A null
+        // luma (missing/unreadable wallpaper, decode failure) resolves to the theme palette:
+        // "cannot measure the strip" must never mean "paint with no palette".
         TopBarConfig? top = _config.Current.TopBar;
         string mode = TopBarBackgroundModes.NormalizeMode(top?.BackgroundMode);
-        if (TopBarContrastPolicy.IsWallpaperDriven(mode, Monitor.IsPrimary) && _wallpaperSampledLuma is { } done)
+        if (!TopBarContrastPolicy.IsWallpaperDriven(mode, Monitor.IsPrimary))
         {
-            ApplyWallpaperBarPalette(path, TopBarContrastPolicy.Decide(done));
+            return;
         }
+
+        ApplyWallpaperBarPalette(
+            luma is null ? null : path,
+            TopBarContrastPolicy.ToneFor(luma));
     }
 
     /// <summary>Decodes the wallpaper small and measures the bar's strip; null when unreadable.</summary>
@@ -2529,7 +2685,17 @@ public partial class TopBarWindow : Window
 
         // UIA keys by tooltip/name; duplicates make Items.Count < visible.Count and the
         // RemoveAt+Insert reorder throws ArgumentOutOfRangeException (APPCRASH).
-        IReadOnlyList<TrayMirrorItem> visible = TrayMirrorOrder.UniqueByKey(visibleRaw);
+        IReadOnlyList<TrayMirrorItem> unique = TrayMirrorOrder.UniqueByKey(visibleRaw);
+
+        // Saved strip order (topBar.trayOrder): known keys in saved order, unknown keys appended
+        // in live tray order; keys parked in the overflow pill were already filtered out above.
+        // Applied on EVERY publish — a drag only writes the saved list, this merge is the single
+        // source of truth for what the strip shows.
+        IReadOnlyList<string> orderedKeys = TrayMirrorOrder.MergeSavedOrder(
+            unique.Select(static item => item.Key).ToList(),
+            _config.Current.TopBar?.TrayOrder,
+            box);
+        IReadOnlyList<TrayMirrorItem> visible = TrayMirrorOrder.OrderByKeys(unique, orderedKeys);
 
         _trayMirrorActive = visible.Count > 0;
 
@@ -2585,8 +2751,7 @@ public partial class TopBarWindow : Window
                 // Live bar-palette reference, like the strip's own hover style: a frozen white
                 // wash stayed white (i.e. invisible) on the light theme and on the wallpaper-driven
                 // palette. Leaving sets Transparent again so the padded hit area still hit-tests.
-                host.MouseEnter += (_, _) =>
-                    host.SetResourceReference(Border.BackgroundProperty, TopBarContrastPalette.HitFillKey);
+                host.MouseEnter += (_, _) => OnTrayIconPointerEntered(host);
                 host.MouseLeave += (_, _) => host.Background = Brushes.Transparent;
                 host.MouseDown += OnTrayMirrorItemMouseDown;
                 host.MouseMove += OnTrayMirrorItemMouseMove;

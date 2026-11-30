@@ -46,7 +46,7 @@ public sealed partial class IslandFlyout : UserControl
     private const string FolderGlyph = "\uE8B7";
 
     /// <summary>Accessibility name of the hover "×" button — the same action as in the menu.</summary>
-    private const string RemoveAccessName = "Remove from list";
+    private static string RemoveAccessName => Strings.Island_RemoveFromList;
 
     /// <summary>
     /// Timeline refresh cadence. While a track is playing the media service interpolates the
@@ -127,8 +127,15 @@ public sealed partial class IslandFlyout : UserControl
         InitializeComponent();
         FlyoutRoot.SizeChanged += (_, _) => RebuildSilhouette();
         HubTabs.SizeChanged += OnHubTabStripSizeChanged;
-        _tabStripButtons = [TabClipboard, TabWallpaper, TabMusic, TabShelf, TabPrompter, TabCamera, TabColor];
-        _tabStripLabels = [TabClipboardLabel, TabWallpaperLabel, TabMusicLabel, TabShelfLabel, TabPrompterLabel, TabCameraLabel, TabColorLabel];
+        _tabStripButtons =
+        [
+            TabClipboard, TabWallpaper, TabMusic, TabShelf, TabPrompter, TabCamera, TabColor, TabBeing,
+        ];
+        _tabStripLabels =
+        [
+            TabClipboardLabel, TabWallpaperLabel, TabMusicLabel, TabShelfLabel, TabPrompterLabel,
+            TabCameraLabel, TabColorLabel, TabBeingLabel,
+        ];
         CameraPreviewHost.SizeChanged += OnCameraPreviewSizeChanged;
         MusicCover.SizeChanged += OnMusicCoverSizeChanged;
         MusicProgressTrack.SizeChanged += (_, _) => PositionProgressThumb();
@@ -148,15 +155,15 @@ public sealed partial class IslandFlyout : UserControl
     }
 
     /// <summary>
-    /// With all seven body tabs visible, the labelled strip does not fit inside the panel
-    /// (rough measure: seven labelled tabs ~515 dip, panel inner width ~448). The moment
+    /// With all eight body tabs visible, the labelled strip does not fit inside the panel
+    /// (rough measure: eight labelled tabs well over ~515 dip, panel inner width ~448). The moment
     /// the labels overflow they fold — names stay in ToolTip and automation names — and they
     /// come back when room is made. The Phase 1 look of five or fewer tabs never changes.
     /// </summary>
     private bool _tabStripCompact;
 
     /// <summary>Label widths are captured BEFORE folding; the expand calculation uses them.</summary>
-    private readonly double[] _tabLabelWidths = new double[7];
+    private readonly double[] _tabLabelWidths = new double[8];
 
     private readonly Button[] _tabStripButtons;
     private readonly TextBlock[] _tabStripLabels;
@@ -248,6 +255,7 @@ public sealed partial class IslandFlyout : UserControl
         // anyway, but the pin release should be unconditional here.
         StopPrompterPlayback();
         StopCameraBodyLifecycle();
+        WharfBeingBody.Detach();
 
         if (_service is not null)
         {
@@ -288,48 +296,64 @@ public sealed partial class IslandFlyout : UserControl
     /// <summary>No clipboard button on the secondary monitor; the list is not attached either.</summary>
     internal void SetClipboardChrome(bool available)
     {
-        TabClipboard.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-        TabWallpaper.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
-        // Strip invariant: secondary bars carry Music only, so even when the config is on,
-        // body tabs (Color, Shelf, Camera) are hidden by this surface gate. The Color body
-        // also locks screen sampling to the primary's work area (ScreenSampler is single-schedule);
-        // the Shelf body looks at the drop service, which is attached only on the primary.
+        // Strip invariant: secondary bars carry Music only, so even when the config is on, body
+        // tabs (Color, Shelf, Prompter, Camera, WharfBeing) are hidden by this surface gate. The
+        // Color body also locks screen sampling to the primary's work area (ScreenSampler is
+        // single-schedule); the Shelf body looks at the drop service, which is attached only on
+        // the primary; the WharfBeing card's actions and the clipboard list are primary-only too.
         _primarySurface = available;
-        TabColor.Visibility = available && _pickerTabWanted ? Visibility.Visible : Visibility.Collapsed;
-        TabShelf.Visibility = available && _shelfTabWanted ? Visibility.Visible : Visibility.Collapsed;
-        TabPrompter.Visibility = available && _prompterTabWanted ? Visibility.Visible : Visibility.Collapsed;
-        TabCamera.Visibility = available && _cameraTabWanted ? Visibility.Visible : Visibility.Collapsed;
+        _tabFlags = _tabFlags with { PrimarySurface = available };
+        ApplyTabVisibility();
         // The music body's "clipboard history" affordance exists only where there is a clipboard
         // to show (primary); the XAML declares it collapsed because that is the secondary default.
         ClipboardAffordance.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Surface gate for body tabs (see <see cref="SetClipboardChrome"/>); also read by the music body.</summary>
+    private bool _primarySurface;
+
+    /// <summary>
+    /// Tab-strip state. Visibility is decided by the pure <see cref="IslandHub.IsTabVisible"/> rule
+    /// so the eight-tab strip (and the optional-tab flags) stay testable without layout.
+    /// </summary>
+    private IslandHubTabFlags _tabFlags = new(
+        PrimarySurface: false,
+        MusicAvailable: false,
+        ShelfTab: IslandConfig.DefaultShelfTab,
+        PrompterTab: IslandConfig.DefaultPrompterTab,
+        CameraTab: IslandConfig.DefaultCameraTab,
+        ColorPickerTab: IslandConfig.DefaultColorPickerTab,
+        WharfBeingTab: IslandConfig.DefaultWharfBeingTab);
+
+    private void ApplyTabVisibility()
+    {
+        foreach ((IslandHubTab tab, Button button) in TabButtons())
+        {
+            button.Visibility = IslandHub.IsTabVisible(tab, _tabFlags)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
         ScheduleTabStripCompactness();
     }
 
-    /// <summary>
-    /// Surface gate for body tabs: because only the primary bar's hub can carry screen
-    /// sampling (Color) and the drop service (Shelf), while <see cref="SetClipboardChrome"/>
-    /// is small both tabs are hidden independently of config.
-    /// </summary>
-    private bool _primarySurface;
-
-    /// <summary>Wanted state of the body tab: the bool setting is combined with the primary surface gate.</summary>
-    private bool _pickerTabWanted = IslandConfig.DefaultColorPickerTab;
-
-    /// <summary>Wanted state of the Shelf tab: the bool setting is combined with the primary surface gate.</summary>
-    private bool _shelfTabWanted = IslandConfig.DefaultShelfTab;
-
-    /// <summary>Wanted state of the Prompter tab: the bool setting is combined with the primary surface gate.</summary>
-    private bool _prompterTabWanted = IslandConfig.DefaultPrompterTab;
-
-    /// <summary>Wanted state of the Camera tab: the bool setting is combined with the primary surface gate.</summary>
-    private bool _cameraTabWanted = IslandConfig.DefaultCameraTab;
+    private IEnumerable<(IslandHubTab Tab, Button Button)> TabButtons()
+    {
+        yield return (IslandHubTab.Clipboard, TabClipboard);
+        yield return (IslandHubTab.Wallpaper, TabWallpaper);
+        yield return (IslandHubTab.Music, TabMusic);
+        yield return (IslandHubTab.Shelf, TabShelf);
+        yield return (IslandHubTab.Prompter, TabPrompter);
+        yield return (IslandHubTab.Camera, TabCamera);
+        yield return (IslandHubTab.ColorPicker, TabColor);
+        yield return (IslandHubTab.WharfBeing, TabBeing);
+    }
 
     /// <summary>Shows or hides the Color picker tab; gated by <c>IslandConfig.ColorPickerTab</c>.</summary>
     internal void SetColorPickerTabVisible(bool visible)
     {
-        _pickerTabWanted = visible;
-        TabColor.Visibility = visible && _primarySurface ? Visibility.Visible : Visibility.Collapsed;
-        ScheduleTabStripCompactness();
+        _tabFlags = _tabFlags with { ColorPickerTab = visible };
+        ApplyTabVisibility();
     }
 
     /// <summary>
@@ -556,33 +580,47 @@ public sealed partial class IslandFlyout : UserControl
     /// <summary>Shows or hides the Music tab.</summary>
     internal void SetMusicTabVisible(bool visible)
     {
-        TabMusic.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        ScheduleTabStripCompactness();
+        _tabFlags = _tabFlags with { MusicAvailable = visible };
+        ApplyTabVisibility();
     }
 
     /// <summary>Shows or hides the Shelf tab; gated by <c>IslandConfig.ShelfTab</c> and the primary surface.</summary>
     internal void SetShelfTabVisible(bool visible)
     {
-        _shelfTabWanted = visible;
-        TabShelf.Visibility = visible && _primarySurface ? Visibility.Visible : Visibility.Collapsed;
-        ScheduleTabStripCompactness();
+        _tabFlags = _tabFlags with { ShelfTab = visible };
+        ApplyTabVisibility();
     }
 
     /// <summary>Shows or hides the Prompter tab; gated by <c>IslandConfig.PrompterTab</c> and the primary surface.</summary>
     internal void SetPrompterTabVisible(bool visible)
     {
-        _prompterTabWanted = visible;
-        TabPrompter.Visibility = visible && _primarySurface ? Visibility.Visible : Visibility.Collapsed;
-        ScheduleTabStripCompactness();
+        _tabFlags = _tabFlags with { PrompterTab = visible };
+        ApplyTabVisibility();
     }
 
     /// <summary>Shows or hides the Camera tab; gated by <see cref="IslandConfig.CameraTab"/> and the primary surface.</summary>
     internal void SetCameraTabVisible(bool visible)
     {
-        _cameraTabWanted = visible;
-        TabCamera.Visibility = visible && _primarySurface ? Visibility.Visible : Visibility.Collapsed;
-        ScheduleTabStripCompactness();
+        _tabFlags = _tabFlags with { CameraTab = visible };
+        ApplyTabVisibility();
     }
+
+    /// <summary>
+    /// Shows or hides the WharfBeing tab; gated by <see cref="IslandConfig.WharfBeingTab"/> and the
+    /// primary surface. A saved <c>island.hubTab = "being"</c> with this off falls back to Clipboard
+    /// (<see cref="IslandHub.Resolve"/> / the bar's resolve chain).
+    /// </summary>
+    internal void SetWharfBeingTabVisible(bool visible)
+    {
+        _tabFlags = _tabFlags with { WharfBeingTab = visible };
+        ApplyTabVisibility();
+    }
+
+    /// <summary>Attaches the WharfBeing data source to the island card (panel-open lifetime).</summary>
+    internal void AttachWharfBeing(WharfBeingService service) => WharfBeingBody.Attach(service);
+
+    /// <summary>Releases the WharfBeing card's live subscription (panel/close lifetime).</summary>
+    internal void DetachWharfBeing() => WharfBeingBody.Detach();
 
     /// <summary>
     /// The "Pick screen color" click. The top bar handles this event: the island panel closes
@@ -657,7 +695,13 @@ public sealed partial class IslandFlyout : UserControl
 
         CameraPreviewImage.Source = preview.Frame;
         CameraPreviewPlaceholder.Visibility = preview.Frame is null ? Visibility.Visible : Visibility.Collapsed;
-        CameraStatusText.Text = preview.Status == "Camera" ? "Active" : preview.Status;
+        // "Camera" is the live stream sentinel; "No camera" means the device could not be opened.
+        CameraStatusText.Text = preview.Status switch
+        {
+            "Camera" => Strings.Island_CameraActive,
+            "No camera" => Strings.Island_CameraNoCamera,
+            _ => preview.Status,
+        };
         CameraToggleButton.IsChecked = preview.IsRunning;
     }
 
@@ -665,7 +709,9 @@ public sealed partial class IslandFlyout : UserControl
     private void ReadMicStatus()
     {
         bool known = AudioEndpointVolume.TryGetCaptureMute(out bool muted);
-        MicStatusText.Text = known ? (muted ? "Muted" : "Active") : "Unknown";
+        MicStatusText.Text = known
+            ? (muted ? Strings.Island_MicMuted : Strings.Island_MicActive)
+            : Strings.Island_MicUnknown;
     }
 
     /// <summary>
@@ -698,6 +744,7 @@ public sealed partial class IslandFlyout : UserControl
         IslandHubTab.Prompter => "prompter",
         IslandHubTab.Camera => "camera",
         IslandHubTab.ColorPicker => "colorpicker",
+        IslandHubTab.WharfBeing => "being",
         _ => "clipboard",
     };
 
@@ -709,6 +756,7 @@ public sealed partial class IslandFlyout : UserControl
         IslandHubTab.Prompter => PrompterBody,
         IslandHubTab.Camera => CameraBody,
         IslandHubTab.ColorPicker => ColorPickerBody,
+        IslandHubTab.WharfBeing => WharfBeingBodyHost,
         _ => ClipboardBody,
     };
 
@@ -721,6 +769,7 @@ public sealed partial class IslandFlyout : UserControl
         SetColorPickerTabVisible(_service?.Config.ColorPickerTab ?? IslandConfig.DefaultColorPickerTab);
         SetPrompterTabVisible(_service?.Config.PrompterTab ?? IslandConfig.DefaultPrompterTab);
         SetCameraTabVisible(_service?.Config.CameraTab ?? IslandConfig.DefaultCameraTab);
+        SetWharfBeingTabVisible(_service?.Config.WharfBeingTab ?? IslandConfig.DefaultWharfBeingTab);
         CurrentHubTab = tab;
         _clipboardShown = tab != IslandHubTab.Music;
         UpdateTabChrome(tab);
@@ -797,6 +846,12 @@ public sealed partial class IslandFlyout : UserControl
                 ApplySessionTint();
                 RebuildPicker();
                 break;
+            case IslandHubTab.WharfBeing:
+                StopTimelinePoll();
+                ApplySessionTint();
+                // Read on open: the 30 s poll is cheap but the card must be current when shown.
+                WharfBeingBody.OnBodyShown();
+                break;
             default:
                 StopTimelinePoll();
                 ApplySessionTint();
@@ -846,7 +901,11 @@ public sealed partial class IslandFlyout : UserControl
 
     private void UpdateTabChrome(IslandHubTab tab)
     {
-        foreach (Button b in new[] { TabClipboard, TabWallpaper, TabMusic, TabShelf, TabPrompter, TabCamera, TabColor })
+        foreach (Button b in new[]
+                 {
+                     TabClipboard, TabWallpaper, TabMusic, TabShelf, TabPrompter, TabCamera, TabColor,
+                     TabBeing,
+                 })
         {
             if (b.Tag as string == IslandHub.ToConfig(tab))
             {
@@ -877,7 +936,11 @@ public sealed partial class IslandFlyout : UserControl
     {
         FrameworkElement show = BodyFor(tab);
         FrameworkElement? hide = null;
-        foreach (FrameworkElement body in new FrameworkElement[] { MusicBody, ClipboardBody, WallpaperBody, ShelfBody, PrompterBody, CameraBody, ColorPickerBody })
+        foreach (FrameworkElement body in new FrameworkElement[]
+                 {
+                     MusicBody, ClipboardBody, WallpaperBody, ShelfBody, PrompterBody, CameraBody,
+                     ColorPickerBody, WharfBeingBodyHost,
+                 })
         {
             if (ReferenceEquals(body, show))
             {
@@ -1824,6 +1887,16 @@ public sealed partial class IslandFlyout : UserControl
             }
         }
 
+        if (_service is { Config.WharfBeingTab: false })
+        {
+            // WharfBeing tab turned off in settings: same optional-tab rule as the others.
+            SetWharfBeingTabVisible(false);
+            if (WharfBeingBodyHost.Visibility == Visibility.Visible)
+            {
+                PresentHub(IslandHubTab.Clipboard, focus: false, crossfade: true);
+            }
+        }
+
         Rebuild();
     }
 
@@ -1942,12 +2015,12 @@ public sealed partial class IslandFlyout : UserControl
                 FontFamily = iconFont,
                 FontSize = 12,
             },
-            ToolTip = "Delete",
+            ToolTip = Strings.Island_Delete,
             Focusable = false,
             Visibility = Visibility.Hidden,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        System.Windows.Automation.AutomationProperties.SetName(delete, "Delete");
+        System.Windows.Automation.AutomationProperties.SetName(delete, Strings.Island_Delete);
         if (TryFindResource("IslandIconButton") is Style iconButtonStyle)
         {
             delete.Style = iconButtonStyle;
@@ -2740,8 +2813,8 @@ public sealed partial class IslandFlyout : UserControl
         // pressed and dragged — a plain click closes the menu and starts no drag.
         var dragAll = new MenuItem
         {
-            Header = "Drag all out",
-            ToolTip = "Hold and drag to a folder",
+            Header = Strings.Island_ShelfDragAll,
+            ToolTip = Strings.Island_ShelfDragAllTooltip,
         };
 
         // Dragging requires a held button in OLE: Click fires after the mouse release, the first
@@ -2940,18 +3013,18 @@ public sealed partial class IslandFlyout : UserControl
         string? resolved = ResolveShelfMenuPath(entry);
         if (resolved is not null)
         {
-            var reveal = new MenuItem { Header = "Open file location" };
+            var reveal = new MenuItem { Header = Strings.Island_MenuOpenFileLocation };
             reveal.Click += (_, _) => RevealInExplorer(resolved);
             menu.Items.Add(reveal);
 
-            var copyPath = new MenuItem { Header = "Copy path" };
+            var copyPath = new MenuItem { Header = Strings.Island_MenuCopyPath };
             copyPath.Click += (_, _) => _ = ClipboardNative.TryWriteText(resolved);
             menu.Items.Add(copyPath);
 
             // Hidden for a folder: copying a folder from the menu is out of scope in this iteration (B4).
             if (File.Exists(resolved) && !Directory.Exists(resolved))
             {
-                var copyFile = new MenuItem { Header = "Copy file" };
+                var copyFile = new MenuItem { Header = Strings.Island_MenuCopyFile };
                 copyFile.Click += (_, _) => _ = ClipboardNative.TryWriteFileDropList([resolved]);
                 menu.Items.Add(copyFile);
             }
@@ -2959,12 +3032,12 @@ public sealed partial class IslandFlyout : UserControl
 
         if (_service is not null && _service.CanOpenShelfFile(entry.FilePath))
         {
-            var open = new MenuItem { Header = "Open with app" };
+            var open = new MenuItem { Header = Strings.Island_MenuOpenWith };
             open.Click += (_, _) => _ = _service?.OpenShelfFile(entry.FilePath!);
             menu.Items.Add(open);
         }
 
-        var remove = new MenuItem { Header = "Remove from list" };
+        var remove = new MenuItem { Header = Strings.Island_RemoveFromList };
         remove.Click += (_, _) => _service?.Remove(entry);
         menu.Items.Add(remove);
         return menu;
@@ -3028,8 +3101,8 @@ public sealed partial class IslandFlyout : UserControl
             return;
         }
 
-        const string title = "Empty shelf";
-        const string text = "The shelf list will be cleared; the copies under %AppData%\\WharfBar\\Drop will be deleted too. Continue?";
+        string title = Strings.Island_ShelfClear;
+        string text = Strings.Island_ShelfClearConfirmMessage;
         Window? owner = Window.GetWindow(this);
         MessageBoxResult choice = owner is null
             ? MessageBox.Show(text, title, MessageBoxButton.YesNo, MessageBoxImage.Warning)
@@ -3082,7 +3155,7 @@ public sealed partial class IslandFlyout : UserControl
             // Returns to the XAML default (set instead of ClearValue, which would drop the DynamicResource link).
             PickerSwatch.SetResourceReference(Border.BackgroundProperty, "ControlFillColorDefaultBrush");
             PickerHex.Text = "—";
-            System.Windows.Automation.AutomationProperties.SetName(PickerHex, "No color selected yet");
+            System.Windows.Automation.AutomationProperties.SetName(PickerHex, Strings.Island_ColorNoSelection);
             return;
         }
 
@@ -3147,7 +3220,9 @@ public sealed partial class IslandFlyout : UserControl
     /// <summary>Copy feedback flash ("Copied" / "Could not copy"): a silent false is not left.</summary>
     internal void ShowPickerCopyFeedback(bool written)
     {
-        ShowPickerFeedback(written ? "Copied" : "Could not copy", written);
+        ShowPickerFeedback(
+            written ? Strings.Island_ColorCopied : Strings.Island_ColorCopyFailed,
+            written);
     }
 
     private void ShowPickerFeedback(string text, bool ok)
@@ -3250,7 +3325,7 @@ public sealed partial class IslandFlyout : UserControl
         }
 
         PrompterPlayGlyph.Text = nowPlaying ? PrompterPauseGlyphText : PrompterPlayGlyphText;
-        PrompterPlayLabel.Text = nowPlaying ? "Pause" : "Play";
+        PrompterPlayLabel.Text = nowPlaying ? Strings.Island_Pause : Strings.Island_Play;
         PrompterPlayPause.IsChecked = nowPlaying;
 
         if (nowPlaying)
@@ -3383,10 +3458,10 @@ public sealed partial class IslandFlyout : UserControl
             || PrompterMotion.CanStartPlayback(scrollable, offset);
         PrompterPlayPause.IsEnabled = canToggle;
         PrompterPlayPause.ToolTip = canToggle
-            ? "Play/Pause"
+            ? Strings.Island_PlayPause
             : scrollable <= 0
-                ? "Nothing to scroll; a longer text that does not fit the editor is required."
-                : "Scroll is at the bottom; use Back to start to start over.";
+                ? Strings.Island_PrompterNothingToScroll
+                : Strings.Island_PrompterAtBottom;
     }
 
     private void OnPrompterEditorTextChanged(object sender, TextChangedEventArgs e)
@@ -3469,7 +3544,7 @@ public sealed partial class IslandFlyout : UserControl
 
     private void OnPrompterLoadFileClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Text file (*.txt)|*.txt" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = Strings.Island_PrompterFileFilter };
         bool? chosen = dialog.ShowDialog(Window.GetWindow(this));
         if (chosen != true)
         {

@@ -11,6 +11,7 @@ internal static class TopBarStatusItemIds
     internal const string Volume = "volume";
     internal const string Brightness = "brightness";
     internal const string Network = "network";
+    internal const string WharfBeing = "wharfBeing";
     internal const string Battery = "battery";
     internal const string Media = "media";
 
@@ -18,8 +19,8 @@ internal static class TopBarStatusItemIds
     /// Full show/hide catalog, including items omitted from <see cref="DefaultOrder"/>.
     /// Right-click and the Top Bar settings page iterate this so a hidden item can come back.
     /// The order follows the Windows system-tray corner (left→right): tray icons, hidden-icons
-    /// chevron, the system indicators (volume, brightness, network, battery), quick settings,
-    /// media, then the clock and the notification bell.
+    /// chevron, the system indicators (volume, brightness, network, WharfBeing screen time,
+    /// battery), quick settings, media, then the clock and the notification bell.
     /// </summary>
     internal static readonly IReadOnlyList<string> CatalogOrder =
     [
@@ -28,6 +29,7 @@ internal static class TopBarStatusItemIds
         Volume,
         Brightness,
         Network,
+        WharfBeing,
         Battery,
         ControlCenter,
         Media,
@@ -38,6 +40,8 @@ internal static class TopBarStatusItemIds
     /// <summary>
     /// Fresh installs and "reset to default": the Windows-like corner order with volume and
     /// brightness on, media left in the catalog. A saved <c>statusItems</c> list is not stripped.
+    /// The WharfBeing screen-time item is on by default but hides itself until a usable summary
+    /// exists, so it adds no visible slot on a machine that does not run WharfBeing.
     /// </summary>
     internal static readonly IReadOnlyList<string> DefaultOrder =
     [
@@ -46,6 +50,7 @@ internal static class TopBarStatusItemIds
         Volume,
         Brightness,
         Network,
+        WharfBeing,
         Battery,
         ControlCenter,
         DateTime,
@@ -293,6 +298,40 @@ internal static class TopBarStatusItemIds
         {
             items.Add(Media);
         }
+    }
+
+    /// <summary>
+    /// Soft migration helper (catalog v7): inserts a missing <see cref="WharfBeing"/> after
+    /// <see cref="Network"/> (before <see cref="Battery"/> when network is hidden; at the end if
+    /// neither is present). Hide must stick, so an item that is already absent is not re-added on
+    /// later launches: this only runs for a catalog older than v7.
+    /// </summary>
+    internal static void EnsureWharfBeing(List<string> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        if (items.Contains(WharfBeing, StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        int index = items.FindIndex(static x =>
+            string.Equals(x, Network, StringComparison.Ordinal));
+        if (index >= 0)
+        {
+            items.Insert(index + 1, WharfBeing);
+            return;
+        }
+
+        index = items.FindIndex(static x =>
+            string.Equals(x, Battery, StringComparison.Ordinal));
+        if (index >= 0)
+        {
+            items.Insert(index, WharfBeing);
+            return;
+        }
+
+        items.Add(WharfBeing);
     }
 
     /// <summary>

@@ -250,12 +250,13 @@ public partial class App : Application
         // A token below medium integrity means a restricted launcher (sandboxed terminal or
         // low-integrity parent). UIPI then drops every shell call this process makes — the
         // taskbar SW_HIDE, ABM_NEW/ABM_SETPOS, SetWindowLong — so WharfBar would run with the
-        // taskbar still visible and no top-edge reservation, silently. Warn instead, and let
-        // the user decide; quitting here leaves no taskbar/AppBar state behind.
+        // taskbar still visible and no top-edge reservation: a half-shell that covers the desktop
+        // in the wrong places. Never start it in that state; explain how to start it normally and
+        // exit before the first window (nothing is reserved, nothing has to be restored).
         if (ProcessIntegrity.TryGetCurrentRid(out int integrityRid)
-            && ProcessIntegrity.IsBelowMedium(integrityRid)
-            && !ConfirmRestrictedLaunch())
+            && ProcessIntegrity.IsBelowMedium(integrityRid))
         {
+            ShowRestrictedLaunchNotice();
             Shutdown();
             return;
         }
@@ -337,6 +338,25 @@ public partial class App : Application
             System.Windows.Threading.DispatcherPriority.ApplicationIdle,
             () => _veil?.ReassertBackdrop());
 
+        // WharfBeing ships beside WharfBar and is auto-started with the shell (soft
+        // topBar.wharfBeingAutoStart, default on). Deferred to idle so a slow or missing tracker can
+        // never hold up the bar/dock/AppBar startup; the arbitrary user's tracker is an independent
+        // process and is deliberately NOT stopped when WharfBar exits.
+        Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+            new Action(() =>
+            {
+                try
+                {
+                    _monitors?.Engine.WharfBeing.AutoStartIfEnabled();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException
+                    or ObjectDisposedException)
+                {
+                    // The shell is already shutting down; auto-start has nothing to do.
+                }
+            }));
+
         // First-run setup. The shell is already created, so the wizard edits the live config and
         // the real bar/dock/desktop show every change behind the window. Deferred to idle so the
         // AppBar placement and dock lay-out are settled before the window measures the work area.
@@ -358,18 +378,17 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// The process token is below medium integrity, so Windows will not let it manage the
-    /// shell (UIPI). Returns true when the user chooses to continue anyway.
+    /// The process token is below medium integrity, so Windows will not let it manage the shell
+    /// (UIPI). Explains how to start WharfBar normally; the caller shuts down afterwards.
     /// </summary>
-    private static bool ConfirmRestrictedLaunch()
+    private static void ShowRestrictedLaunchNotice()
     {
-        MessageBoxResult choice = MessageBox.Show(
+        _ = MessageBox.Show(
             Strings.Startup_RestrictedLaunch_Message,
             Strings.Startup_RestrictedLaunch_Title,
-            MessageBoxButton.OKCancel,
+            MessageBoxButton.OK,
             MessageBoxImage.Warning,
-            MessageBoxResult.Cancel);
-        return choice == MessageBoxResult.OK;
+            MessageBoxResult.OK);
     }
 
     private static Window CreateHiddenUtilityWindow()

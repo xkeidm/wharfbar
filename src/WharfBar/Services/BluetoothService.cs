@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows.Threading;
 using WharfBar.Native;
+using WharfBar.Resources;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
 
@@ -169,7 +170,7 @@ internal sealed class BluetoothService : IDisposable
                     : await TryGetConnectedAsync(device.Id);
                 raw.Add(new BluetoothDeviceInfo(
                     device.Id,
-                    string.IsNullOrWhiteSpace(device.Name) ? "(Unnamed device)" : device.Name,
+                    string.IsNullOrWhiteSpace(device.Name) ? Strings.Bluetooth_UnnamedDevice : device.Name,
                     connected,
                     ReadAddress(device)));
             }

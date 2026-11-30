@@ -132,11 +132,55 @@ public partial class DockWindow : Window
     /// whenever the drop reorders the very cell the release lands on.
     /// <para>
     /// Lifecycle: cleared on every fresh press (a drag whose release is never delivered must
-    /// not eat the next click), set unconditionally after <c>DoDragDrop</c> returns — a
-    /// refused drag is still a drag — and consumed by the first release.
+    /// not eat the next click), set unconditionally after an OLE drag returns — a refused drag is
+    /// still a drag — and consumed by the first release.
     /// </para>
     /// </summary>
     private bool _suppressNextClick;
+
+    // --- Pointer-tracked reorder -----------------------------------------------------
+    // Internal drag-to-reorder no longer starts an OLE drag: the dock is a layered topmost window,
+    // OLE acceptance there is not guaranteed (docs/04-gotchas.md), and DoDragDrop's own ghost lagged
+    // the pointer. The gesture is tracked with mouse capture instead: a ghost of the app icon
+    // follows the cursor, the strip opens a live insertion gap, and the store is written once on
+    // release. File drops from Explorer and a drop that arrives from another dock still travel the
+    // existing OLE path (see OnCellDragOver/OnCellDrop/OnSurfaceDrop).
+
+    /// <summary>Icon size (DIP) of the drag ghost that follows the pointer.</summary>
+    private const double DragGhostSizeDip = 32d;
+
+    /// <summary>Hotkey id for a bare Escape that cancels the pointer drag.</summary>
+    private const int DragEscapeHotkeyId = 0x5744;
+
+    /// <summary>Hotkey id for a bare Escape that dismisses the click-opened window list.</summary>
+    private const int FlyoutEscapeHotkeyId = 0x5745;
+
+    /// <summary>True while a tile is being reordered with the pointer.</summary>
+    private bool _pointerDragging;
+
+    /// <summary>Cell the drag runs on; it holds the mouse capture.</summary>
+    private DockItemCell? _dragCell;
+
+    /// <summary>Store key of the dragged tile (normalized path).</summary>
+    private string? _dragKey;
+
+    /// <summary>Strip origin in device pixels when the drag started; the fixed insert mapping.</summary>
+    private Point _dragStripOriginPx;
+
+    /// <summary>DPI scale of the dock window when the drag started (device px to DIP).</summary>
+    private double _dragDpiScale = 1d;
+
+    /// <summary>Insertion slot the open gap sits at, or -1.</summary>
+    private int _dragInsertSlot = -1;
+
+    /// <summary>Set while a drag is ending, so the capture-loss handler does not end it twice.</summary>
+    private bool _endingDrag;
+
+    /// <summary>The composer's rebuild arrived mid-drag and was deferred until the release.</summary>
+    private bool _rebuildDeferred;
+
+    private bool _dragEscapeRegistered;
+    private bool _flyoutEscapeRegistered;
 
     private static readonly DependencyProperty AnimYOffsetProperty =
         DependencyProperty.Register(
@@ -200,6 +244,14 @@ public partial class DockWindow : Window
         ApplyPlatePadding();
         Surface.ContextMenu = new ContextMenu();
         Surface.ContextMenuOpening += OnPlateContextMenuOpening;
+
+        // Escape cancels a pointer drag and dismisses the click-opened window list even though the
+        // pointer gesture (not the window) owns focus; the global hotkey registered for each
+        // gesture is the reliable path, and these window handlers are the fallback when the
+        // registration is refused.
+        PreviewKeyDown += OnWindowPreviewKeyDown;
+        PreviewMouseRightButtonDown += OnWindowPreviewMouseRightButtonDown;
+        Deactivated += OnDockDeactivated;
     }
 
     /// <summary>The monitor this dock window is anchored to.</summary>
@@ -497,6 +549,12 @@ public partial class DockWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        // A dock that closes mid-drag (monitor unplugged, settings recreate) must not leave a
+        // captured mouse, a floating ghost, or a registered global hotkey behind.
+        FinishPointerDrag(commit: false);
+        UnregisterDragEscapeHotkey();
+        UnregisterFlyoutEscapeHotkey();
+        Deactivated -= OnDockDeactivated;
         ThemeCrossfadeRegistry.Unregister(this);
         DetachSurface();
         _edgeReservation?.Dispose();
@@ -564,6 +622,15 @@ public partial class DockWindow : Window
 
     private void RebuildStrip()
     {
+        // The composer's ~2 s poll (and every shell-event census refresh) would rebuild the cells
+        // mid-drag and pull the row the drag is working on out from under it. A rebuild that
+        // arrives during the gesture is deferred to the release, which resyncs the whole strip.
+        if (_pointerDragging)
+        {
+            _rebuildDeferred = true;
+            return;
+        }
+
         DockAppsComposer? composer = _composer;
         if (composer is null)
         {
@@ -612,12 +679,22 @@ public partial class DockWindow : Window
 
             ContextMenu itemMenu = BuildContextMenuForItem(row.Item);
             cell.ContextMenu = itemMenu;
-            cell.ContextMenuOpening += (_, _) => PositionCellMenu(cell, itemMenu);
+            cell.ContextMenuOpening += (_, args) =>
+            {
+                if (CancelDragForContextMenu())
+                {
+                    args.Handled = true;
+                    return;
+                }
+
+                PositionCellMenu(cell, itemMenu);
+            };
 
             // Every tile launches on click; only pinned tiles reorder.
             cell.PreviewMouseLeftButtonDown += OnCellPreviewMouseLeftButtonDown;
             cell.MouseLeftButtonUp += OnCellMouseLeftButtonUp;
             cell.PreviewMouseMove += OnCellMouseMove;
+            cell.LostMouseCapture += OnCellLostMouseCapture;
             cell.MouseEnter += OnSurfaceCellEnter;
             cell.MouseLeave += OnSurfaceCellLeave;
 
@@ -657,6 +734,7 @@ public partial class DockWindow : Window
         cell.PreviewMouseLeftButtonDown -= OnCellPreviewMouseLeftButtonDown;
         cell.MouseLeftButtonUp -= OnCellMouseLeftButtonUp;
         cell.PreviewMouseMove -= OnCellMouseMove;
+        cell.LostMouseCapture -= OnCellLostMouseCapture;
         cell.MouseEnter -= OnSurfaceCellEnter;
         cell.MouseLeave -= OnSurfaceCellLeave;
         cell.DragOver -= OnCellDragOver;
@@ -708,8 +786,17 @@ public partial class DockWindow : Window
 
     private void OnCellMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not DockItemCell { Row: { } row })
+        if (sender is not DockItemCell { Row: { } row } cell)
         {
+            return;
+        }
+
+        // The pointer drag consumes its own release. Commit only when the release happened over
+        // the plate; a release after the pointer left the dock is a cancel, not a drop.
+        if (_pointerDragging)
+        {
+            bool inside = new Rect(0d, 0d, ActualWidth, ActualHeight).Contains(e.GetPosition(this));
+            FinishPointerDrag(commit: inside);
             return;
         }
 
@@ -723,7 +810,22 @@ public partial class DockWindow : Window
             return;
         }
 
-        if (sender is DockItemCell cell && TryHandleSpecialClick(cell, row))
+        if (ConsumeStickyDismissalClick(cell))
+        {
+            ClearAttentionFor(row, cell);
+            return;
+        }
+
+        if (TryHandleSpecialClick(cell, row))
+        {
+            ClearAttentionFor(row, cell);
+            return;
+        }
+
+        // Two or more windows: the plain click opens the titled list so the user picks the window
+        // instead of the dock activating whichever one it happens to hold a handle for. One window
+        // keeps the old activate / toggle-minimize path below.
+        if (TryOpenWindowList(cell, row))
         {
             ClearAttentionFor(row, cell);
             return;
@@ -733,23 +835,22 @@ public partial class DockWindow : Window
             && IsRestorePendingOrIconic(row.Item.MainWindowHandle)
             && TryBeginRestoreCue(row.Item.MainWindowHandle))
         {
-            if (sender is DockItemCell restored)
-            {
-                ClearAttentionFor(row, restored);
-            }
-
+            ClearAttentionFor(row, cell);
             return;
         }
 
         _activation?.LaunchOrActivate(row.Item, _launcher);
-        if (sender is DockItemCell activated)
-        {
-            ClearAttentionFor(row, activated);
-        }
+        ClearAttentionFor(row, cell);
     }
 
     private void OnCellMouseMove(object sender, MouseEventArgs e)
     {
+        if (_pointerDragging)
+        {
+            UpdatePointerDrag(e);
+            return;
+        }
+
         if (e.LeftButton is not MouseButtonState.Pressed || _dragItemId is null)
         {
             return;
@@ -767,11 +868,136 @@ public partial class DockWindow : Window
         string dragged = _dragItemId;
         _dragItemId = null;
 
-        // Rest the strip while reordering: the drop indicator is anchored to the resting
-        // layout, and a magnified strip under the cursor is just noise mid-drag.
+        if (sender is not DockItemCell cell)
+        {
+            return;
+        }
+
+        // Rest the strip while reordering: the insertion gap (and the OLE drop line) are anchored
+        // to the resting layout, and a magnified strip under the cursor is just noise mid-drag.
         AnimatePhase(0d, PhaseOutMs);
 
-        _ = DragDrop.DoDragDrop((DependencyObject)sender, dragged, DragDropEffects.Move);
+        // Mouse capture can be refused (another process owns it); then fall back to the OLE path
+        // so the gesture is still a reorder instead of a silent no-op.
+        if (!TryBeginPointerDrag(cell, dragged))
+        {
+            StartOleDrag(cell, dragged);
+        }
+    }
+
+    /// <summary>
+    /// Starts the pointer-tracked reorder: capture the mouse on the cell, show the icon ghost, open
+    /// the insertion gap, and freeze the strip's rebuilds for the duration of the gesture.
+    /// </summary>
+    private bool TryBeginPointerDrag(DockItemCell cell, string dragged)
+    {
+        if (!cell.CaptureMouse())
+        {
+            return false;
+        }
+
+        _pointerDragging = true;
+        _endingDrag = false;
+        _dragCell = cell;
+        _dragKey = dragged;
+        _dragDpiScale = ResolveDpiScale();
+        _dragStripOriginPx = Strip.PointToScreen(new Point(0d, 0d));
+
+        // A drag is not the click that dismisses a list: no click suppression may leak from the
+        // popup the drag closed on its way in.
+        _closedStickyAnchor = null;
+        _ignoreClickUntilTick = 0;
+
+        _thumbTimer?.Stop();
+        _thumbCell = null;
+        _flyout?.Close();
+        HideDropIndicator();
+
+        if (cell.Row is { } row)
+        {
+            DragGhostImage.Source = row.Icon;
+        }
+
+        ShowDragGhost(Mouse.GetPosition(this));
+        _dragInsertSlot = Strip.ResolveInsertIndex(Strip.Axis(Mouse.GetPosition(Strip)));
+        Strip.ShowInsertionGap(_dragInsertSlot);
+        RegisterDragEscapeHotkey();
+        return true;
+    }
+
+    /// <summary>Follows the pointer: ghost on the cursor, gap on the nearest slot boundary.</summary>
+    private void UpdatePointerDrag(MouseEventArgs e)
+    {
+        Point window = e.GetPosition(this);
+        ShowDragGhost(window);
+
+        // A gesture that wanders onto another dock is handed to OLE so a cross-dock reorder keeps
+        // working through the existing drop path; a release outside this plate is a plain cancel.
+        Point screen = PointToScreen(window);
+        if (!OwnsScreenPoint(screen) && FindOtherDockAt(screen) is not null)
+        {
+            HandOffToOleDrag();
+            return;
+        }
+
+        double alongDip = (Strip.Vertical
+            ? screen.Y - _dragStripOriginPx.Y
+            : screen.X - _dragStripOriginPx.X) / _dragDpiScale;
+        int slot = Strip.ResolveInsertIndex(alongDip);
+        if (slot != _dragInsertSlot)
+        {
+            _dragInsertSlot = slot;
+            Strip.MoveInsertionGap(slot);
+        }
+    }
+
+    /// <summary>Ends the gesture, committing the reorder only when it was released over the plate.</summary>
+    private void FinishPointerDrag(bool commit)
+    {
+        if (!_pointerDragging || _endingDrag)
+        {
+            return;
+        }
+
+        _endingDrag = true;
+        DockItemCell? cell = _dragCell;
+        string? key = _dragKey;
+        int slot = _dragInsertSlot;
+
+        _pointerDragging = false;
+        _dragCell = null;
+        _dragKey = null;
+        _dragInsertSlot = -1;
+        _closedStickyAnchor = null;
+        _ignoreClickUntilTick = 0;
+
+        HideDragGhost();
+        UnregisterDragEscapeHotkey();
+        Strip.HideInsertionGap();
+        cell?.ReleaseMouseCapture();
+        _endingDrag = false;
+
+        if (commit && cell is not null && key is not null && slot >= 0)
+        {
+            CommitReorder(key, slot);
+        }
+
+        // The drag activated the dock (mouse capture + a topmost overlay). Hand the foreground
+        // back to whatever the user was working in; the store write above may rebuild the strip,
+        // which is why the deferred rebuild runs afterwards, not before.
+        _activation?.RestoreForegroundAfterInteraction();
+
+        if (_rebuildDeferred)
+        {
+            _rebuildDeferred = false;
+            RebuildStrip();
+        }
+    }
+
+    /// <summary>An OLE drag from the same dock element; kept for the external-drop fallback path.</summary>
+    private void StartOleDrag(DependencyObject source, string dragged)
+    {
+        _ = DragDrop.DoDragDrop(source, dragged, DragDropEffects.Move);
 
         // Escape, or a release outside the strip: no Drop is ever raised, so the indicator is
         // taken down here rather than in the Drop handler.
@@ -784,6 +1010,248 @@ public partial class DockWindow : Window
         // Suppress the release even when the drop was refused — the gesture became a drag, so
         // the matching MouseLeftButtonUp must not read as a click and launch the app.
         _suppressNextClick = true;
+    }
+
+    /// <summary>
+    /// Converts the pointer gesture into an OLE drag (cross-dock reorder). Cancels the pointer state
+    /// first so the ghost/gap do not fight the OLE cursor, then runs the OLE gesture and its focus
+    /// restoration.
+    /// </summary>
+    private void HandOffToOleDrag()
+    {
+        if (!_pointerDragging)
+        {
+            return;
+        }
+
+        DockItemCell? cell = _dragCell;
+        string? dragged = _dragKey;
+        FinishPointerDrag(commit: false);
+        if (cell is null || dragged is null)
+        {
+            return;
+        }
+
+        StartOleDrag(cell, dragged);
+    }
+
+    private void OnCellLostMouseCapture(object sender, MouseEventArgs e)
+    {
+        // A capture this gesture did not release itself (another window grabbed it) is a cancel:
+        // finish the drag state so no ghost/gap is left behind and no app is launched.
+        if (_pointerDragging && !_endingDrag)
+        {
+            FinishPointerDrag(commit: false);
+
+            // The gesture was still a drag; if the release does reach this window after the lost
+            // capture it must not read as a click.
+            _suppressNextClick = true;
+        }
+    }
+
+    /// <summary>Writes a settled drop through <see cref="DockItemStore"/>. Shared by the pointer drag and OLE drop.</summary>
+    private void CommitReorder(string dragged, int slot)
+    {
+        if (ItemStore is not { } store)
+        {
+            return;
+        }
+
+        // Freeze the whole left-group sequence: taskbar pins are read-only on the Windows side
+        // (ADR-005), so their visual order can only persist in dock config. Stored pins
+        // additionally Move so the settings page keeps its rows honest.
+        List<DockAppItem> settled = SettledItems();
+        List<string> pinnedKeys =
+        [
+            .. settled.Where(IsPinnedRow).Select(static item => DockItemStore.Normalize(item.Path))
+        ];
+        int pinnedIndex = DockReorder.StoreIndexBeforeSlot(settled, slot, IsPinnedRow);
+        store.ReorderOnStrip(
+            dragged,
+            DockReorder.OrderAfterDrop(pinnedKeys, dragged, pinnedIndex),
+            StoreIndexForDropSlot(slot, settled));
+    }
+
+    private void ShowDragGhost(Point windowPoint)
+    {
+        if (_source?.CompositionTarget is not CompositionTarget target)
+        {
+            return;
+        }
+
+        Point screen = PointToScreen(windowPoint);
+        Point dip = target.TransformFromDevice.Transform(screen);
+        DragGhost.HorizontalOffset = dip.X - (DragGhostSizeDip / 2d);
+        DragGhost.VerticalOffset = dip.Y - (DragGhostSizeDip / 2d);
+        DragGhost.IsOpen = true;
+    }
+
+    private void HideDragGhost()
+    {
+        DragGhost.IsOpen = false;
+        DragGhostImage.Source = null;
+    }
+
+    private double ResolveDpiScale()
+    {
+        double scale = _source is null ? 1d : VisualTreeHelper.GetDpi(this).DpiScaleX;
+        return scale > 0d ? scale : 1d;
+    }
+
+    /// <summary>True when a device-pixel screen point lies on this dock's window.</summary>
+    internal bool OwnsScreenPoint(Point screenDevice) =>
+        _source is not null
+        && NativeMethods.GetWindowRect(_source.Handle, out RECT rect)
+        && screenDevice.X >= rect.Left
+        && screenDevice.X < rect.Right
+        && screenDevice.Y >= rect.Top
+        && screenDevice.Y < rect.Bottom;
+
+    /// <summary>The other dock whose window contains <paramref name="screenDevice"/>, if any (multi-monitor).</summary>
+    private DockWindow? FindOtherDockAt(Point screenDevice)
+    {
+        MonitorManager? monitors = ((App)Application.Current).Monitors;
+        if (monitors is null)
+        {
+            return null;
+        }
+
+        foreach (DockWindow dock in monitors.Docks)
+        {
+            if (!ReferenceEquals(dock, this) && dock.OwnsScreenPoint(screenDevice))
+            {
+                return dock;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Cancels a pointer drag because a context menu is taking over; true when it did.</summary>
+    private bool CancelDragForContextMenu()
+    {
+        if (!_pointerDragging)
+        {
+            return false;
+        }
+
+        FinishPointerDrag(commit: false);
+        return true;
+    }
+
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+        {
+            return;
+        }
+
+        if (_pointerDragging)
+        {
+            FinishPointerDrag(commit: false);
+            e.Handled = true;
+            return;
+        }
+
+        if (_flyout is { IsSticky: true })
+        {
+            _flyout.Close();
+            e.Handled = true;
+        }
+    }
+
+    private void OnWindowPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_pointerDragging)
+        {
+            FinishPointerDrag(commit: false);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// A bare Escape registered globally: while the pointer gesture owns the mouse, focus may sit in
+    /// another app, so a window key handler alone would never see the cancel.
+    /// </summary>
+    private void RegisterDragEscapeHotkey()
+    {
+        if (_dragEscapeRegistered || _source is null)
+        {
+            return;
+        }
+
+        _dragEscapeRegistered = HotkeyNative.RegisterHotKey(
+            _source.Handle,
+            DragEscapeHotkeyId,
+            0,
+            NativeMethods.VK_ESCAPE);
+    }
+
+    private void UnregisterDragEscapeHotkey()
+    {
+        if (!_dragEscapeRegistered)
+        {
+            return;
+        }
+
+        if (_source is not null)
+        {
+            _ = HotkeyNative.UnregisterHotKey(_source.Handle, DragEscapeHotkeyId);
+        }
+
+        _dragEscapeRegistered = false;
+    }
+
+    /// <summary>
+    /// Escape while the click-opened list is showing. The list lives in a no-activate popup, so a
+    /// window key handler cannot rely on focus; the global hotkey is bounded by the list's lifetime
+    /// and released the moment the dock is deactivated (<see cref="OnDockDeactivated"/>), so the key
+    /// is never swallowed from another app.
+    /// </summary>
+    private void RegisterFlyoutEscapeHotkey()
+    {
+        if (_flyoutEscapeRegistered || _source is null)
+        {
+            return;
+        }
+
+        _flyoutEscapeRegistered = HotkeyNative.RegisterHotKey(
+            _source.Handle,
+            FlyoutEscapeHotkeyId,
+            0,
+            NativeMethods.VK_ESCAPE);
+    }
+
+    private void UnregisterFlyoutEscapeHotkey()
+    {
+        if (!_flyoutEscapeRegistered)
+        {
+            return;
+        }
+
+        if (_source is not null)
+        {
+            _ = HotkeyNative.UnregisterHotKey(_source.Handle, FlyoutEscapeHotkeyId);
+        }
+
+        _flyoutEscapeRegistered = false;
+    }
+
+    /// <summary>
+    /// The click-opened list belongs to this dock: losing activation (Alt+Tab, a click in another
+    /// app) dismisses it, which also releases the temporary Escape hotkey.
+    /// </summary>
+    private void OnDockDeactivated(object? sender, EventArgs e)
+    {
+        if (_flyout is { IsSticky: true })
+        {
+            _flyout.Close();
+        }
+
+        if (_pointerDragging)
+        {
+            FinishPointerDrag(commit: false);
+        }
     }
 
     private void OnCellDragOver(object sender, DragEventArgs e)
@@ -829,24 +1297,7 @@ public partial class DockWindow : Window
         }
 
         int slot = Strip.ResolveInsertIndex(Strip.Axis(e.GetPosition(Strip)));
-        if (ItemStore is { } store)
-        {
-            // Freeze the whole left-group sequence: taskbar pins are read-only on the
-            // Windows side (ADR-005), so their visual order can only persist in dock
-            // config. Stored pins additionally Move so the settings page keeps its
-            // rows honest.
-            List<DockAppItem> settled = SettledItems();
-            List<string> pinnedKeys =
-            [
-                .. settled.Where(IsPinnedRow).Select(static item => DockItemStore.Normalize(item.Path))
-            ];
-            int pinnedIndex = DockReorder.StoreIndexBeforeSlot(settled, slot, IsPinnedRow);
-            store.ReorderOnStrip(
-                dragged,
-                DockReorder.OrderAfterDrop(pinnedKeys, dragged, pinnedIndex),
-                StoreIndexForDropSlot(slot, settled));
-        }
-
+        CommitReorder(dragged, slot);
         e.Handled = true;
     }
 
@@ -1017,6 +1468,12 @@ public partial class DockWindow : Window
 
     private void OnPlateContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
+        if (CancelDragForContextMenu())
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (FindCell(e.OriginalSource as DependencyObject) is not null)
         {
             return;
@@ -1971,6 +2428,11 @@ public partial class DockWindow : Window
             return IntPtr.Zero;
         }
 
+        if (msg == HotkeyNative.WM_HOTKEY && TryHandleEscapeHotkey(wParam))
+        {
+            return IntPtr.Zero;
+        }
+
         switch (msg)
         {
             case NativeMethods.WM_WINDOWPOSCHANGING:
@@ -2107,6 +2569,33 @@ public partial class DockWindow : Window
         pos.y = clampedY;
         pos.flags &= ~NativeMethods.SWP_NOMOVE;
         Marshal.StructureToPtr(pos, lParam, false);
+    }
+
+    /// <summary>Handles the bare-Escape hotkey that belongs to the active dock gesture.</summary>
+    private bool TryHandleEscapeHotkey(IntPtr wParam)
+    {
+        int id = wParam.ToInt32();
+        if (id == DragEscapeHotkeyId)
+        {
+            if (_pointerDragging)
+            {
+                FinishPointerDrag(commit: false);
+            }
+
+            return true;
+        }
+
+        if (id == FlyoutEscapeHotkeyId)
+        {
+            if (_flyout is { IsSticky: true })
+            {
+                _flyout.Close();
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     private static bool IsImmersiveColorSet(IntPtr lParam)

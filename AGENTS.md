@@ -1,6 +1,11 @@
 # WharfBar — Agent Index
 
 **WharfBar** is a Windows desktop shell inspired by Windows, macOS, and Linux desktops: a top bar and a dock.
+The repo also ships a **vendored companion app, WharfBeing** (the user's digital-wellbeing tracker, its
+own `WharfBeing.exe` in `src/WharfBeing/`). WharfBar launches it, shows a top-bar screen-time
+indicator and an island hub tab, and the installer/portable zip carry it in `WharfBeing\` beside
+`WharfBar.exe`. It stays an independent process and its source is kept as-is — see
+[`src/WharfBeing/README.md`](src/WharfBeing/README.md).
 
 ## Stack
 
@@ -27,15 +32,17 @@
 7. Context: [`.agent/context/stack.md`](.agent/context/stack.md), [`.agent/context/roadmap.md`](.agent/context/roadmap.md)
    (completed-phase history for agents; **public / what’s-next backlog** → [GitHub Milestones](https://github.com/xkeidm/wharfbar/milestones))
 8. UI tour (top bar, dock, settings): [`.agent/screens/README.md`](.agent/screens/README.md)
+9. Working on the WharfBeing component: [`src/WharfBeing/README.md`](src/WharfBeing/README.md) (vendored copy rules)
 
 ## Build / run
 
-Code root: **`src/WharfBar/`**, solution file at the repo root (`WharfBar.sln`).
+Code root: **`src/WharfBar/`**; the vendored companion app is **`src/WharfBeing/`**; solution file at
+the repo root (`WharfBar.sln`) builds both.
 
 ```bash
-dotnet build WharfBar.sln
+dotnet build WharfBar.sln          # WharfBar + WharfBeing
 dotnet run --project src/WharfBar
-dotnet test                       # tests/WharfBar.Tests (xUnit)
+dotnet test                        # tests/WharfBar.Tests + tests/WharfBeing.Tests (xUnit)
 ```
 
 Release build (installer + portable zip; Windows + .NET SDK 8/9 + Inno Setup 6):
@@ -50,20 +57,24 @@ Assets land in `artifacts/release/` (git-ignored). `installer/` holds the Inno S
 
 **Sandboxed workspaces:** an executable started from a sandboxed workspace folder gets a
 low-integrity token, so WharfBar cannot hide the taskbar / reserve the AppBar and cannot write
-settings (it warns at startup, and a low-integrity run is not valid manual QA). Use `run.bat`: it
-builds, copies the output to `%LOCALAPPDATA%\WharfBar\run` and starts that copy (a bare
-`dotnet run --project src/WharfBar`, or double-clicking `bin\Debug\WharfBar.exe`, still starts the
-sandboxed in-repo exe). `dotnet test` also fails in such a sandbox (VSTest's testhost cannot open the
-parent process); use the local reflection runner under `.superpowers/scratch/` (git-ignored) or run
-tests from a normal terminal. Details: [`docs/04-gotchas.md`](docs/04-gotchas.md).
+settings (**it refuses to start with an explanation**, and a low-integrity run is not valid manual QA).
+Use `run.bat`: it builds the solution, copies the WharfBar output to `%LOCALAPPDATA%\WharfBar\run`,
+stages the vendored tracker at `run\WharfBeing\WharfBeing.exe` and starts the shell copy (a bare
+`dotnet run --project src/WharfBar`, or double-clicking `bin\Debug\WharfBar.exe`, still
+starts the sandboxed in-repo exe). `dotnet test` also fails in such a sandbox (VSTest's testhost
+cannot open the parent process); use the local reflection runner under `.superpowers/scratch/`
+(git-ignored) or run tests from a normal terminal. Details:
+[`docs/04-gotchas.md`](docs/04-gotchas.md).
 
 ## Code map
 
 - `src/WharfBar/Models/` — config + data models (`AppConfig`, `PinnedApp`, `DockAppItem`)
 - `src/WharfBar/Native/` — Win32 P/Invoke (`AppBar`, `Dwm`, `ShellIcon`, `TaskbarNative`, …)
-- `src/WharfBar/Services/` — logic (`ConfigService`, `StatusService`, `TrayIconService`, `DockAppsComposer`, …)
+- `src/WharfBar/Services/` — logic (`ConfigService`, `StatusService`, `TrayIconService`, `DockAppsComposer`, `WharfBeingService`, …)
 - `src/WharfBar/Views/` — windows (`TopBarWindow`, `DockWindow`, `SettingsWindow`, `AboutWindow`, flyouts)
 - `src/WharfBar/Views/Pages/` — settings pages (`General`, `Appearance`, `Dock`, `TopBar`, `About`)
+- `src/WharfBeing/` — vendored companion app (own exe; tracking DB + its own UI); do not refactor it,
+  see [`src/WharfBeing/README.md`](src/WharfBeing/README.md)
 
 > **Warning:** Running the application reserves an AppBar region along the top edge. Force-killing
 > the process (`Stop-Process -Force`, detaching the debugger) skips the `ABM_REMOVE` path.

@@ -32,4 +32,19 @@ public class TopBarContrastPolicyTests
         Assert.Equal(BarTextTone.DarkText, TopBarContrastPolicy.Decide(TopBarContrastPolicy.LightWallpaperThreshold + 0.01));
         Assert.Equal(BarTextTone.LightText, TopBarContrastPolicy.Decide(TopBarContrastPolicy.LightWallpaperThreshold - 0.01));
     }
+
+    [Fact]
+    public void ToneFor_UnmeasurableStripFallsBackToTheme()
+    {
+        // A missing/unreadable wallpaper (or a decode failure) samples as null: the bar must still
+        // define its Bar.* palette, so the tone is the theme one — never "no palette".
+        Assert.Equal(BarTextTone.FollowTheme, TopBarContrastPolicy.ToneFor(null));
+    }
+
+    [Fact]
+    public void ToneFor_MeasuredStripUsesDecide()
+    {
+        Assert.Equal(BarTextTone.LightText, TopBarContrastPolicy.ToneFor(0.0));
+        Assert.Equal(BarTextTone.DarkText, TopBarContrastPolicy.ToneFor(1.0));
+    }
 }

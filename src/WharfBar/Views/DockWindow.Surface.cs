@@ -30,6 +30,9 @@ public partial class DockWindow
     private DispatcherTimer? _censusRefreshTimer;
     private DockItemCell? _thumbCell;
     private DockItemCell? _tipHeld;
+    private DockItemCell? _stickyAnchor;
+    private DockItemCell? _closedStickyAnchor;
+    private long _ignoreClickUntilTick;
     private int _shellHookMessage;
     private bool _shellHookRegistered;
     private IntPtr _minimizeHook;
@@ -37,7 +40,12 @@ public partial class DockWindow
 
     private void AttachSurface(IntPtr hwnd)
     {
-        _flyout = new DockSurfaceFlyout(SurfaceFlyout, SurfaceFlyoutCard, SurfaceFlyoutBody, ActivateFromFlyout);
+        _flyout = new DockSurfaceFlyout(
+            SurfaceFlyout,
+            SurfaceFlyoutCard,
+            SurfaceFlyoutBody,
+            ActivateFromFlyout,
+            () => Monitor.Bounds);
         _flyout.Closed += OnFlyoutClosed;
         _minimizeCue = new DockMinimizeCue(MinimizeCue, MinimizeShot, MinimizeScale);
 
@@ -55,6 +63,7 @@ public partial class DockWindow
 
     private void DetachSurface()
     {
+        UnregisterFlyoutEscapeHotkey();
         _progressTimer?.Stop();
         _progressTimer = null;
         _thumbTimer?.Stop();
@@ -95,6 +104,14 @@ public partial class DockWindow
         }
 
         _flyout?.CancelClose();
+
+        // A pointer drag or the click-opened window list owns the card: hovering another tile
+        // must not replace it (the list stays until a row is picked, Escape, or a click elsewhere).
+        if (_pointerDragging || _flyout is { IsSticky: true })
+        {
+            return;
+        }
+
         if (row.Kind != DockTileKind.App || !row.IsRunning || _dragItemId is not null)
         {
             return;
@@ -115,6 +132,7 @@ public partial class DockWindow
         _thumbCell = null;
         if (_flyout is { IsOpen: true })
         {
+            // The sticky list survives the pointer leaving; only a hover card arms its close timer.
             _flyout.ScheduleClose();
             return;
         }
@@ -128,7 +146,7 @@ public partial class DockWindow
     {
         _thumbTimer?.Stop();
         DockItemCell? cell = _thumbCell;
-        if (cell?.Row is not { } row || _flyout is null)
+        if (cell?.Row is not { } row || _flyout is null || _pointerDragging || _flyout.IsSticky)
         {
             return;
         }
@@ -149,18 +167,13 @@ public partial class DockWindow
             return;
         }
 
-        _flyout.ShowWindows(cell, windows, row.Icon, CachedWindowFrame);
+        // Rebuilt from the live window table here, never kept on the cell: a hover card can never
+        // show a title the window had two polls ago.
+        _flyout.ShowWindows(
+            cell,
+            DockHoverCardModel.Compose(row.Item.Label, windows, Strings.Dock_UntitledWindow),
+            row.Icon);
     }
-
-    /// <summary>
-    /// Last frame of a window WharfBar itself saw minimize. A minimized window's
-    /// <c>PrintWindow</c> is the iconic stub (about 160×28), so the flyout prefers this frame
-    /// and then falls back to the application icon with the window title.
-    /// </summary>
-    private BitmapSource? CachedWindowFrame(IntPtr hwnd) =>
-        _restoreCache.TryGet(hwnd, out BitmapSource shot, out _) ? shot : null;
-
-    private void OnFlyoutClosed() => ReleaseTip();
 
     /// <summary>
     /// Takes the tooltip down before the preview timer starts. The system tooltip shows at
@@ -192,6 +205,116 @@ public partial class DockWindow
 
         ToolTipService.SetIsEnabled(_tipHeld, true);
         _tipHeld = null;
+    }
+
+    /// <summary>
+    /// Plain-click path for a running tile with more than one window: opens the titled list instead
+    /// of activating an arbitrary window. Returns false for a single-window app (the caller keeps the
+    /// existing activate / toggle-minimize behaviour) and for a tile that lists no windows.
+    /// </summary>
+    private bool TryOpenWindowList(DockItemCell cell, DockItemViewModel row)
+    {
+        if (_flyout is null || row.Kind != DockTileKind.App || !row.Item.IsRunning)
+        {
+            return false;
+        }
+
+        List<AppWindowInfo> windows = WindowsFor(row.Item);
+        if (windows.Count < 2)
+        {
+            return false;
+        }
+
+        _thumbTimer?.Stop();
+
+        // Hold after the show: turning a hover card into the sticky list closes and reopens the
+        // popup, and that close releases the tooltip hold.
+        _flyout.ShowWindows(
+            cell,
+            DockHoverCardModel.Compose(row.Item.Label, windows, Strings.Dock_UntitledWindow),
+            row.Icon,
+            sticky: true);
+
+        HoldTip(cell);
+        _stickyAnchor = cell;
+
+        // Escape must work even though the list lives in a no-activate popup: a bare global Escape
+        // is registered for the list's lifetime and released when it closes (or when the dock is
+        // deactivated, so it is never swallowed from another app for long).
+        RegisterFlyoutEscapeHotkey();
+
+        // The window-level key handler is the fallback when the global registration is refused.
+        if (IsLoaded)
+        {
+            _ = Focus();
+        }
+
+        return true;
+    }
+
+    private void OnFlyoutClosed(bool wasSticky)
+    {
+        ReleaseTip();
+        UnregisterFlyoutEscapeHotkey();
+        if (!wasSticky)
+        {
+            _stickyAnchor = null;
+            return;
+        }
+
+        // A light-dismiss close happens on the mouse-DOWN of the dismissing click (StaysOpen=false
+        // consumes that down); its mouse-up can still land on the tile that owns the list. Swallow
+        // that one click so the same gesture does not immediately re-open what it just dismissed.
+        // The suppression is armed only when the pointer actually sits on the anchor tile: a row
+        // pick or an Escape close never arms it, and a click that dismisses the list on another
+        // tile must still reach that tile.
+        DockItemCell? anchor = _stickyAnchor;
+        _stickyAnchor = null;
+        if (Mouse.LeftButton != MouseButtonState.Pressed || anchor is null || !CursorOverCell(anchor))
+        {
+            _closedStickyAnchor = null;
+            _ignoreClickUntilTick = 0;
+            return;
+        }
+
+        _closedStickyAnchor = anchor;
+        _ignoreClickUntilTick = Environment.TickCount64 + 400;
+    }
+
+    /// <summary>Physical-pointer over a cell, independent of which HWND currently owns capture.</summary>
+    private static bool CursorOverCell(DockItemCell cell)
+    {
+        if (PresentationSource.FromVisual(cell) is null || !NativeMethods.GetCursorPos(out POINT point))
+        {
+            return false;
+        }
+
+        Point origin = cell.PointToScreen(new Point(0d, 0d));
+        Point far = cell.PointToScreen(new Point(cell.ActualWidth, cell.ActualHeight));
+        return point.X >= origin.X && point.X < far.X && point.Y >= origin.Y && point.Y < far.Y;
+    }
+
+    /// <summary>
+    /// True when this mouse-up is the tail of the click that dismissed the sticky list for
+    /// <paramref name="cell"/>; consumes the suppression.
+    /// </summary>
+    private bool ConsumeStickyDismissalClick(DockItemCell cell)
+    {
+        if (_closedStickyAnchor is null)
+        {
+            return false;
+        }
+
+        if (Environment.TickCount64 >= _ignoreClickUntilTick
+            || !ReferenceEquals(_closedStickyAnchor, cell))
+        {
+            _closedStickyAnchor = null;
+            return false;
+        }
+
+        _closedStickyAnchor = null;
+        _ignoreClickUntilTick = 0;
+        return true;
     }
 
     private bool TryHandleSpecialClick(DockItemCell cell, DockItemViewModel row)
@@ -578,8 +701,9 @@ public partial class DockWindow
         _restoreCloak = cloak;
         _restoreCueHwnd = hwnd;
 
-        _ = NativeMethods.ShowWindow(hwnd, NativeMethods.SW_RESTORE);
-        _ = NativeMethods.PostMessage(hwnd, NativeMethods.WM_SYSCOMMAND, NativeMethods.SC_RESTORE, IntPtr.Zero);
+        // Restore through the shared policy: a window that was maximized when it minimized must
+        // come back maximized, not shrink to its floating size after the cue.
+        WindowActivationService.RestoreMinimized(hwnd);
 
         if (restorePx.Width <= 0 || restorePx.Height <= 0)
         {

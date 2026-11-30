@@ -206,7 +206,13 @@ For top-bar indicators:
    UWP — tool/no-activate overlays and WharfBar's own windows are ignored) and logs the culprit's
    class/title. The fullscreen skip is **primary-monitor only**: a fullscreen app on a secondary
    monitor no longer blocks the read (the blip reflows the primary work area only), and the skip is
-   logged once per transition (`state-blip skipped: fullscreen foreground on primary …`).
+   logged once per transition (`state-blip skipped: fullscreen foreground on primary …`). The
+   shell's own desktop is never that app (`TrayFullscreenBlockPolicy`): `Progman`/`WorkerW` covers
+   the monitor by construction and is the foreground window whenever no application has focus — which
+   is exactly the state right after a tray menu closes — so counting it silently dropped every
+   event-driven refresh (2026-11-27 field log: `state-blip skipped: fullscreen foreground on primary
+   (class='Progman' title='Program Manager')` right after a Tailscale disconnect, the mirrored icon
+   kept saying "Connected" for the session).
 
    > **Icon capture has to be INSIDE the PEEK (2026-09-30, live measurement + fix).**
    > `PrintWindow(PW_RENDERFULLCONTENT)` **writes no pixels at all into the DIB while the taskbar
@@ -259,16 +265,23 @@ For top-bar indicators:
    element has died (explorer rebuilt its XAML tree / restarted), one bounded **repair round**
    unparks the tray with a state blip, re-reads the live buttons, re-captures the icons and replays
    the gesture on the fresh element; an item that is no longer in the tray is dropped from the
-   mirror. A concurrent second click is dropped while the first session runs.
+   mirror. Overlapping clicks are serialized by the peek gate, but a **newer re-anchor watch supersedes an older
+   one** instead of the older watch rejecting the second click (the rejection was the intermittent "menu opens at the
+   bottom edge" bug).
    The application's flyout/menu still opens according to the parked taskbar position (the bottom
    edge) → `TrayMenuReanchor` moves the newly appeared popup under the mirror icon (`SetWindowPos`,
    work-area clamped; a `#32768` menu always, other classes only when their style is a real popup
    (`WS_POPUP`, no caption/thickframe, no `WS_EX_APPWINDOW`) and they overlap the click zone —
    a normal framed application window is never moved; fullscreen overlays, cloaked, hung and
    own-process windows never; 2.5 s watch, cloaked windows are not in the pre-click snapshot, and
-   a 1.5 s re-assert counters owners that move their flyout back). Matching is NOT by pid: every
+   a 1.5 s re-assert counters owners that move their flyout back). `TrayMenuReanchor.Arm` is called
+   **before** the Menu key / mouse message is posted and returns only once the watch thread is
+   running (everything that decides a match — frame, work area, click zone, discovery slot — is
+   claimed synchronously first), so a popup created inside the gesture is still "new"; the watch
+   keeps discovering ~1 s after the first move (late popups, owners that position their flyout
+   asynchronously). Matching is NOT by pid: every
    25H2 XAML button reports the explorer pid. One process-wide `ReanchorWatchGate` allows a single
-   watcher and per-hwnd ownership claims, so two overlapping clicks cannot fight over a menu.
+   discovery watch plus per-hwnd ownership claims (newest click wins), so two overlapping clicks cannot fight over a menu.
 
 **Implemented:** the left brand logo (`BrandLogo.BarGlyph` / `logoStyle`; geometry, not a font glyph — visible on Mica); the exe/tray icon is `Assets/WharfBar.ico` (Dusk solid mark);
 the right cluster's default LTR is `trayMirror · hidden · date/time · notification · controlCenter · network · battery`
@@ -401,7 +414,20 @@ and restored on the exit/crash paths (`ABM_REMOVE` discipline). Implementation: 
     drops `ABS_AUTOHIDE` (which unparks the bar and flaps the work area) — gated by
     `TrayStateBlipGate` (bootstrap of a never-filled mirror, its bounded retries, later only ≥10/≥20 min apart while
     the user is idle ≥3 min, and never while a fullscreen foreground window covers the primary monitor — the
-    2026-11-09 false "tray is empty" happened under WharfBar's own fullscreen colour picker). A read taken while the
+    2026-11-09 false "tray is empty" happened under WharfBar's own fullscreen colour picker; the shell's desktop
+    is never that window, `TrayFullscreenBlockPolicy`). **Event-driven
+    refreshes** (`TrayStateBlipGate.Reason.UserRefresh` / `BackgroundRefresh`, requested through
+    `TrayMirrorService.RequestRefresh`) are the one exception that may spend a blip for a mirror that is already
+    populated: they are queued by `NetworkChange.NetworkAvailabilityChanged`/`NetworkAddressChanged` (VPN/Wi-Fi
+    state icons that keep the same tooltip), `SystemEvents.SessionSwitch` unlock/logon, `PowerModeChanged.Resume`
+    and a pointer-enter on a mirrored icon / the chevron (user-initiated; a click itself never spends a blip and
+    keeps its own bounded repair read). They are coalesced into the next poll and bounded by a 60 s
+    user-initiated / 5 min background cooldown plus a 10 s startup quiet period; requests that age out are dropped
+    instead of jumping the desktop later (a hover that lands inside the 60 s cooldown waits for it instead of being
+    discarded — its intent window, `UserRefreshMaxAge`, outlives the cooldown by one poll). Event refreshes
+    deliberately skip the maximized/affected-window deferral
+    (the cooldown is their bound; the fullscreen rule still applies) because otherwise the common maximized
+    desktop reintroduces the stale-icon bug. A read taken while the
     bar is still in its 2 px sliver returns 0 buttons and proves nothing, so the blip verifies the effect
     (`TrayAutoHideReveal.WaitFullyOnScreen`, then a verified `TaskbarNative.TryEnsureTrayOnScreen`) and classifies an
     unverified unpark as `Inconclusive`, never as evidence. Every flip is logged as `state-change #N reason=…`.
@@ -409,10 +435,13 @@ and restored on the exit/crash paths (`ABM_REMOVE` discipline). Implementation: 
     and matted against the taskbar fill (`TrayIconMatte`, ring-median background, colour-to-alpha).
     A read that comes back empty **never clears a populated mirror**: a stale icon beats a blank bar (and the
     work-area jump needed to read again); the snapshot is only reset when `Shell_TrayWnd` changes (explorer restart).
-    Pixels refresh when the gated blip runs, or when a click repair re-reads the tray; unchanged pixels keep the
-    cached `ImageSource` and an unchanged snapshot is not published. A click whose key is missing from the live tray
+    Pixels refresh when a gated blip runs (bootstrap/upkeep or an event-driven request), when a visible tray allows a
+    direct capture, or when a click repair re-reads the tray; unchanged pixels keep the cached `ImageSource` and an
+    unchanged snapshot is not published. A click whose key is missing from the live tray
     (the app exited, the snapshot was held) is not sent to the old rect. Unnamed and repeated UIA buttons get
-    index-suffixed keys (`TrayMirrorOrder.UniqueKeys`) so de-duplication does not drop icons. Restore is
+    index-suffixed keys (`TrayMirrorOrder.UniqueKeys`) so de-duplication does not drop icons. The mirrored icons can
+    be dragged among themselves on the bar; the order is merged against the live tray on every publish
+    (`TrayMirrorOrder.MergeSavedOrder`) and persisted to the soft `topBar.trayOrder` list. Restore is
     `SetState(baseline)` + `SetTrayVisible(true)`; after a force kill, the stale watchdog file restores the baseline state.
 3. **After an AppBar `SETPOS`:** if the shell can write the bottom strip back,
    `EnsureWorkAreaExpanded`. There is no `ReapplyHide` inside `ApplyPlacement` — hide +
@@ -499,28 +528,61 @@ do not count as running applications (`RunningAppsSource`). `Process.MainWindowH
 (`ShowInTaskbar=false`) — focusing is done
 with `WindowActivationService` + `EnumWindows` + a PID filter.
 
-A dock icon click (a taskbar-like toggle): minimized → `SW_RESTORE` + `SetForegroundWindow`;
+A dock icon click (a taskbar-like toggle): minimized → restore (see below) + `SetForegroundWindow`;
 in the background → bring it forward; if it is already in front → `SW_MINIMIZE`. Because a dock click can steal focus,
 `GetForegroundWindow` is recorded at the `PreviewMouseLeftButtonDown` instant; the same process PID
 also counts as “in front” (child windows such as Electron).
 
-**Hover preview (`DockSurfaceFlyout`):** one card per window of the box — a still preview plus the
-window title; up to 8 cards, 4 per row, open windows first and minimized windows last
-(`DockWindowPicker`, pure and unit-tested). A click on the card (the preview or the title) activates
-that exact window; a minimized one goes through the dock's restore cue. Window collection is the same
-cached census table as the badge: no `EnumWindows` on the UI thread. A minimized window's
+**Restoring a minimized window preserves maximize state (`WindowRestorePolicy` /
+`WindowPlacement`):** a window that was maximized when the user minimized it must come back
+maximized. `ShowWindow(SW_RESTORE)` / `SC_RESTORE` restore a minimized window to its *normal*
+(floating) size unless the caller asks for the maximize state, and the earlier dock click,
+preview-card click, restore cue and Show Desktop paths all used `SW_RESTORE` unconditionally — a
+maximized browser restored from the dock visibly opened large and then shrank. The decision is a
+pure, unit-tested policy on the documented `GetWindowPlacement` result:
+`WINDOWPLACEMENT.flags & WPF_RESTORETOMAXIMIZED` (0x2) or `showCmd == SW_SHOWMAXIMIZED` (3) means
+restore maximized → `ShowWindow(SW_SHOWMAXIMIZED)` (3) + `WM_SYSCOMMAND`/`SC_MAXIMIZE` (0xF030)
+for apps that only honor syscommands; otherwise the old `SW_RESTORE` + `SC_RESTORE` pair.
+`IsZoomed` is only the fallback when `GetWindowPlacement` fails — a minimized window reports
+`IsZoomed == FALSE` even when it was maximized (measured on Windows 11 25H2, build 26200:
+maximized → `flags=2 showCmd=3 zoomed=TRUE`; minimized-from-maximized → `flags=2 showCmd=2
+zoomed=FALSE`; minimized-from-floating → `flags=0 showCmd=2`). `WindowActivationService.RestoreMinimized`
+is the one shared entry point; the Show Desktop toggle uses the same policy before its async call.
+
+**Hover / window-list card (`DockSurfaceFlyout` + `DockHoverCardModel`):** the card shows the app
+icon + app name for a single-window app, and for 2+ windows a vertical list of rows — 18 DIP app
+icon + that window's title (`CharacterEllipsis`, full title tooltip) — up to 8 rows, open windows
+first and minimized last (`DockWindowPicker`, pure and unit-tested). There is **no screen preview**:
+the old `PrintWindow` thumbnail per window (and `DockWindowPreview`/`DockWindowSnapshot` capture
+path) was removed because the user asked for the logo and name only, and the preview cards were
+also the source of a card rendering browser content under/over the dock. The model is rebuilt from
+the live census table each time the card opens, so titles are current; window collection is the
+same cached table as the badge (no `EnumWindows` on the UI thread). A click on a row activates that
+exact window; a minimized one goes through the dock's restore cue. A minimized window's
 `GetWindowRect` is the `-32000` icon point, so its monitor is read from the restored rectangle
 (`GetWindowPlacement.rcNormalPosition`) — without that every minimized window silently fell out of
-both the flyout and the right-click `Windows` submenu.
+both the card and the right-click `Windows` submenu.
 
-The preview is **not** a DWM thumbnail. `DwmRegisterThumbnail` returns `E_INVALIDARG` when the
-destination is a layered window *or* a child window; the flyout is a layered `Popup` and an
-`HwndHost` preview surface would be a child HWND, so every registration failed and the earlier
-feature shipped as title-only rows. Each card is now one `PrintWindow` frame
-(`DockWindowPreview` + `DockWindowSnapshot`), captured on a worker, scaled down on the UI thread,
-and drawn as a plain WPF image; the whole card is therefore a normal WPF hit-test target. A
-minimized window has no live frame (its `PrintWindow` is a ~160×28 iconic stub), so it uses the
-frame the minimize moment captured, otherwise the app icon and the title.
+**Click behaviour:** a single-window tile click keeps the taskbar-style toggle
+(restore/activate/minimize). A multi-window tile click opens the titled list as a **sticky** popup
+(`StaysOpen=false` → light-dismiss on an outside click, Escape closes, the owning tile's mouse-up is
+swallowed once so it does not immediately reopen); a click on a row activates that window and closes
+the list. Hover uses the same card with a 350 ms close timer that entering the card cancels, so
+moving tile→card does not flicker (hover→sticky converts by closing/reopening the popup inside the
+same input event; WPF reads `StaysOpen` when the popup opens). Placement is `DockTipPlacement`
+(`CardGapDip = 10`, unit derived from the anchor's measured width) clamped inside the dock's monitor
+(`ClampWithin`), never clipped off-screen.
+
+**Reorder:** internal tile reordering is pointer-tracked (mouse capture + an app-icon drag ghost +
+a 120 ms animated insertion gap in `DockStrip`), not OLE; rebuilds are frozen while dragging (the
+composer poll cannot rebuild mid-drag) and the drop commits once on release. Escape / right-click /
+lost capture / release outside the plate cancel. File drops from Explorer and cross-dock reorder
+still use the OLE data object; the drag hands off to it when the pointer leaves for another dock.
+Focus captured at mouse-down is restored after the gesture.
+
+The DWM-thumbnail note still holds: `DwmRegisterThumbnail` returns `E_INVALIDARG` when the
+destination is a layered window *or* a child window, so a live thumbnail was never an option for the
+popup; that is why the old design captured still frames — it is not needed by the icon+title card.
 
 ### Show Desktop sliver (top bar, Windows-style)
 
@@ -765,6 +827,12 @@ GetDIBits(IntPtr hdc, IntPtr hBitmap, uint startScan, uint scanLines, byte[]? bi
 - `WlanQueryInterface(handle, &guid, wlan_intf_opcode_current_connection,...)` — the current SSID.
   The value of `wlan_interface_state_connected` is **1** (4 = disconnected).
 - `WlanEnumInterfaces` selects the connected one when there is more than one adapter.
+- **Capability probe (`SystemCapabilityDetector`):** `WlanOpenHandle` + `WlanEnumInterfaces` returning
+  zero interfaces (plus no `Wireless80211` NIC from `GetAdaptersAddresses`) is the only "no Wi-Fi
+  hardware" signal used for hiding the Quick Settings tile/page — a radio that is merely **switched
+  off** still enumerates and must keep its tile (it is how the user turns it back on). The probe
+  fails open (an API failure keeps everything visible) and is rate-limited (20 s) so no page/tick
+  can hammer wlanapi.
 - `WlanFreeMemory` / `WlanCloseHandle`
 
 ### user32.dll — display topology (Quick Settings / Project)
@@ -781,6 +849,12 @@ GetDIBits(IntPtr hdc, IntPtr hBitmap, uint startScan, uint scanLines, byte[]? bi
   for changing topology. Extra flags (SDC_USE_SUPPLIED_DISPLAY_CONFIG,
   SDC_ALLOW_CHANGES, SDC_SAVE_TO_DATABASE) return 87 on a hybrid GPU; SDC_APPLY +
   SDC_VALIDATE together is also invalid.
+- **Capability probe (`SystemCapabilityDetector.ProjectionSupported`):** the projection QS tile is
+  hidden when fewer than two displays can be targeted. It uses a bare
+  `QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ...)` path count (no topology pointer, which is what
+  returns 87 here — this call legitimately returns 0 on some hybrid-GPU machines) and falls back to
+  `GetSystemMetrics(SM_CMONITORS)`; a failed/zero active-path probe therefore does not hide
+  projection when Windows still reports multiple monitors.
 
 ### user32.dll / powrprof.dll — power actions (the top-bar logo menu)
 

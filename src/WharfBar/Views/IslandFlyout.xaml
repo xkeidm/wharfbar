@@ -198,12 +198,12 @@
                 </StackPanel>
             </Button>
             <Button x:Name="TabWallpaper" Tag="wallpaper" Style="{StaticResource IslandIconButton}"
-                    Click="OnHubTabClick" ToolTip="Wallpaper" Margin="0,0,4,0"
-                    AutomationProperties.Name="Wallpaper">
+                    Click="OnHubTabClick" ToolTip="{x:Static res:Strings.IslandHub_Wallpaper}" Margin="0,0,4,0"
+                    AutomationProperties.Name="{x:Static res:Strings.IslandHub_Wallpaper}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                VerticalAlignment="Center" Text="&#xE91B;" />
-                    <TextBlock x:Name="TabWallpaperLabel" Text="Wallpaper" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                    <TextBlock x:Name="TabWallpaperLabel" Text="{x:Static res:Strings.IslandHub_Wallpaper}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                FontFamily="{DynamicResource AppTextFontFamily}" />
                 </StackPanel>
             </Button>
@@ -218,22 +218,22 @@
                 </StackPanel>
             </Button>
             <Button x:Name="TabShelf" Tag="shelf" Style="{StaticResource IslandIconButton}"
-                    Click="OnHubTabClick" ToolTip="Shelf" Margin="0,0,4,0"
-                    AutomationProperties.Name="Shelf">
+                    Click="OnHubTabClick" ToolTip="{x:Static res:Strings.IslandHub_Shelf}" Margin="0,0,4,0"
+                    AutomationProperties.Name="{x:Static res:Strings.IslandHub_Shelf}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                VerticalAlignment="Center" Text="&#xE8B7;" />
-                    <TextBlock x:Name="TabShelfLabel" Text="Shelf" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                    <TextBlock x:Name="TabShelfLabel" Text="{x:Static res:Strings.IslandHub_Shelf}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                FontFamily="{DynamicResource AppTextFontFamily}" />
                 </StackPanel>
             </Button>
             <Button x:Name="TabPrompter" Tag="prompter" Style="{StaticResource IslandIconButton}"
-                    Click="OnHubTabClick" ToolTip="Prompter" Margin="0,0,4,0"
-                    AutomationProperties.Name="Prompter">
+                    Click="OnHubTabClick" ToolTip="{x:Static res:Strings.IslandHub_Prompter}" Margin="0,0,4,0"
+                    AutomationProperties.Name="{x:Static res:Strings.IslandHub_Prompter}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                VerticalAlignment="Center" Text="&#xE720;" />
-                    <TextBlock x:Name="TabPrompterLabel" Text="Prompter" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                    <TextBlock x:Name="TabPrompterLabel" Text="{x:Static res:Strings.IslandHub_Prompter}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                FontFamily="{DynamicResource AppTextFontFamily}" />
                 </StackPanel>
             </Button>
@@ -248,12 +248,24 @@
                 </StackPanel>
             </Button>
             <Button x:Name="TabColor" Tag="colorpicker" Style="{StaticResource IslandIconButton}"
-                    Click="OnHubTabClick" ToolTip="Color" Margin="0,0,0,0"
-                    AutomationProperties.Name="Color">
+                    Click="OnHubTabClick" ToolTip="{x:Static res:Strings.IslandHub_Color}" Margin="0,0,4,0"
+                    AutomationProperties.Name="{x:Static res:Strings.IslandHub_Color}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                VerticalAlignment="Center" Text="&#xE790;" />
-                    <TextBlock x:Name="TabColorLabel" Text="Color" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                    <TextBlock x:Name="TabColorLabel" Text="{x:Static res:Strings.IslandHub_Color}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                               FontFamily="{DynamicResource AppTextFontFamily}" />
+                </StackPanel>
+            </Button>
+            <!-- WharfBeing (digital wellbeing): the co-located tracker's summary as a compact card.
+                 Tooltip / automation name stay "WharfBeing" (the product name) in both languages. -->
+            <Button x:Name="TabBeing" Tag="being" Style="{StaticResource IslandIconButton}"
+                    Click="OnHubTabClick" ToolTip="{x:Static res:Strings.WharfBeing_Title}" Margin="0,0,0,0"
+                    AutomationProperties.Name="{x:Static res:Strings.WharfBeing_Title}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
+                               VerticalAlignment="Center" Text="&#xE81C;" />
+                    <TextBlock x:Name="TabBeingLabel" Text="{x:Static res:Strings.IslandHub_Being}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                FontFamily="{DynamicResource AppTextFontFamily}" />
                 </StackPanel>
             </Button>
@@ -492,7 +504,7 @@
                                 VerticalAlignment="Center"
                                 FontSize="20"
                                 Click="OnPlayPauseClick"
-                                ToolTip="Play/Pause"
+                                ToolTip="{x:Static res:Strings.Island_PlayPause}"
                                 MouseEnter="OnTransportHover"
                                 MouseLeave="OnTransportLeave"
                                 PreviewMouseLeftButtonDown="OnTransportPress"
@@ -630,7 +642,7 @@
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
                            Visibility="Collapsed"
-                           Text="Dropped file entries stay here with their names — hold a chip and drag it to a folder." />
+                           Text="{x:Static res:Strings.Island_ShelfEmpty}" />
 
                 <!-- Drag preview: while a file drag hovers the pill the shelf panel lights up as
                      the drop target (the pill's badge promises "Drop → shelf"). Painted above the
@@ -651,11 +663,11 @@
                         Style="{StaticResource IslandIconButton}"
                         Padding="10,6"
                         Click="OnShelfClearClick"
-                        ToolTip="Clears the shelf list; also deletes the copies under %AppData%\WharfBar\Drop (asks for confirmation).">
+                        ToolTip="{x:Static res:Strings.Island_ShelfClearTooltip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                    VerticalAlignment="Center" Text="&#xE74D;" />
-                        <TextBlock Text="Empty shelf" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                        <TextBlock Text="{x:Static res:Strings.Island_ShelfClear}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                    FontFamily="{DynamicResource AppTextFontFamily}" />
                     </StackPanel>
                 </Button>
@@ -677,11 +689,11 @@
                         Style="{StaticResource IslandIconButton}"
                         Padding="10,6"
                         Click="OnPickerScreenClick"
-                        ToolTip="Samples the color from the screen under the cursor; the HEX is written to the clipboard (Esc to cancel).">
+                        ToolTip="{x:Static res:Strings.Island_ColorPickTooltip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                    VerticalAlignment="Center" Text="&#xE790;" />
-                        <TextBlock Text="Pick screen color" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                        <TextBlock Text="{x:Static res:Strings.Island_ColorPick}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                    FontFamily="{DynamicResource AppTextFontFamily}" />
                     </StackPanel>
                 </Button>
@@ -720,11 +732,11 @@
                                 Style="{StaticResource IslandIconButton}"
                                 Padding="8,6"
                                 Click="OnPickerCopyClick"
-                                ToolTip="Copies the selected color's HEX code to the clipboard.">
+                                ToolTip="{x:Static res:Strings.Island_ColorCopyTooltip}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                            VerticalAlignment="Center" Text="&#xE8C8;" />
-                                <TextBlock Text="Copy" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                <TextBlock Text="{x:Static res:Strings.Island_ColorCopy}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                            FontFamily="{DynamicResource AppTextFontFamily}" />
                             </StackPanel>
                         </Button>
@@ -736,7 +748,7 @@
                            FontSize="11"
                            Opacity="0.55"
                            TextWrapping="Wrap"
-                           Text="The screen picker darkens the whole screen: click the color under the cursor to copy it to the clipboard as HEX; press Esc to cancel." />
+                           Text="{x:Static res:Strings.Island_ColorHint}" />
             </Grid>
 
             <!-- Camera: large preview on top (while off the glyph + status text are visible),
@@ -788,7 +800,7 @@
                                   HorizontalAlignment="Right"
                                   IsThreeState="False"
                                   Click="OnCameraToggleClick"
-                                  ToolTip="Turns the camera preview on or off">
+                                  ToolTip="{x:Static res:Strings.Island_CameraToggleTooltip}">
                         <TextBlock x:Name="CameraToggleGlyph"
                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
                                    FontFamily="{DynamicResource AppIconFontFamily}"
@@ -800,11 +812,11 @@
                 <StackPanel Grid.Row="2" Margin="0,10,0,0" Orientation="Horizontal">
                     <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                VerticalAlignment="Center" Text="&#xE720;" />
-                    <TextBlock Text="Microphone" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                    <TextBlock Text="{x:Static res:Strings.Island_Microphone}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                FontFamily="{DynamicResource AppTextFontFamily}" />
                     <TextBlock x:Name="MicStatusText" Margin="8,0,0,0" FontSize="12" Opacity="0.7"
                                VerticalAlignment="Center" FontFamily="{DynamicResource AppTextFontFamily}"
-                               Text="Unknown" />
+                               Text="{x:Static res:Strings.Island_MicUnknown}" />
                 </StackPanel>
             </Grid>
 
@@ -833,7 +845,7 @@
                                VerticalAlignment="Top"
                                Opacity="0.5"
                                IsHitTestVisible="False"
-                               Text="Type text, paste from clipboard, or load a .txt…" />
+                               Text="{x:Static res:Strings.Island_PrompterPlaceholder}" />
                 </Grid>
 
                 <StackPanel Grid.Row="1">
@@ -844,7 +856,7 @@
                                           Style="{StaticResource IslandPlayToggle}"
                                           Click="OnPrompterPlayPauseClick"
                                           ToolTipService.ShowOnDisabled="True"
-                                          ToolTip="Play/Pause">
+                                          ToolTip="{x:Static res:Strings.Island_PlayPause}">
                                 <TextBlock x:Name="PrompterPlayGlyph"
                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
                                            FontFamily="{DynamicResource AppIconFontFamily}"
@@ -855,7 +867,7 @@
                                        Margin="8,0,0,0"
                                        VerticalAlignment="Center"
                                        FontSize="12"
-                                       Text="Play" />
+                                       Text="{x:Static res:Strings.Island_Play}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                                     VerticalAlignment="Center">
@@ -867,7 +879,7 @@
                                     Value="1.0"
                                     VerticalAlignment="Center"
                                     ValueChanged="OnPrompterSpeedChanged"
-                                    ToolTip="Reading speed" />
+                                    ToolTip="{x:Static res:Strings.Island_PrompterSpeedTooltip}" />
                             <TextBlock x:Name="PrompterSpeedLabel"
                                        Margin="8,0,0,0"
                                        VerticalAlignment="Center"
@@ -883,12 +895,12 @@
                                 Style="{StaticResource IslandIconButton}"
                                 Padding="10,6"
                                 Click="OnPrompterResetClick"
-                                ToolTip="Restarts scrolling from the top; the text is kept."
+                                ToolTip="{x:Static res:Strings.Island_PrompterResetTooltip}"
                                 Margin="0,0,4,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                            VerticalAlignment="Center" Text="&#xE8FC;" />
-                                <TextBlock Text="Back to start" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                <TextBlock Text="{x:Static res:Strings.Island_PrompterReset}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                            FontFamily="{DynamicResource AppTextFontFamily}" />
                             </StackPanel>
                         </Button>
@@ -896,7 +908,7 @@
                                 Style="{StaticResource IslandIconButton}"
                                 Padding="10,6"
                                 Click="OnPrompterLoadFileClick"
-                                ToolTip="Load a text file (.txt)"
+                                ToolTip="{x:Static res:Strings.Island_PrompterLoadTooltip}"
                                 Margin="0,0,4,0">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
@@ -909,16 +921,23 @@
                                 Style="{StaticResource IslandIconButton}"
                                 Padding="10,6"
                                 Click="OnPrompterFromClipboardClick"
-                                ToolTip="Takes the most recently copied text from the island history into the editor">
+                                ToolTip="{x:Static res:Strings.Island_PrompterPasteTooltip}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock FontFamily="{DynamicResource AppIconFontFamily}" FontSize="13"
                                            VerticalAlignment="Center" Text="&#xE77F;" />
-                                <TextBlock Text="Paste from clipboard" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                <TextBlock Text="{x:Static res:Strings.Island_PrompterPaste}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
                                            FontFamily="{DynamicResource AppTextFontFamily}" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
                 </StackPanel>
+            </Grid>
+
+            <!-- WharfBeing: a compact themed card (today, goal, focus, top apps, status + actions).
+                 It is a plain body of the single island popup, never a nested Popup; its live
+                 subscription only exists while the panel is open (Attach/Detach from the window). -->
+            <Grid x:Name="WharfBeingBodyHost" Visibility="Collapsed">
+                <local:WharfBeingIslandBody x:Name="WharfBeingBody" />
             </Grid>
         </Grid>
         </Grid>

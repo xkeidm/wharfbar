@@ -54,13 +54,38 @@ internal sealed class WindowActivationService
 
         if (NativeMethods.IsIconic(hwnd))
         {
-            _ = NativeMethods.ShowWindow(hwnd, NativeMethods.SW_RESTORE);
-            // Task Manager (and some other apps) manage window state via
-            // WM_SYSCOMMAND only; ShowWindow alone is ignored there.
-            _ = NativeMethods.PostMessage(hwnd, NativeMethods.WM_SYSCOMMAND, NativeMethods.SC_RESTORE, IntPtr.Zero);
+            RestoreMinimized(hwnd);
         }
 
         return NativeMethods.SetForegroundWindow(hwnd);
+    }
+
+    /// <summary>
+    /// Brings a minimized window back. A window that was maximized when it was minimized must come
+    /// back maximized: <c>SW_RESTORE</c> can return it to its floating size (the "opens big then
+    /// shrinks" report), so the saved placement decides between <c>SW_SHOWMAXIMIZED</c> and
+    /// <c>SW_RESTORE</c>. Shared by every restore path (dock click, preview card, restore cue).
+    /// </summary>
+    internal static void RestoreMinimized(IntPtr hwnd)
+    {
+        bool probe = WindowPlacement.TryGet(hwnd, out int flags, out int showCommand);
+        bool maximized = WindowRestorePolicy.ShouldRestoreMaximized(
+            probe,
+            flags,
+            showCommand,
+            NativeMethods.IsZoomed(hwnd));
+
+        if (maximized)
+        {
+            _ = NativeMethods.ShowWindow(hwnd, NativeMethods.SW_SHOWMAXIMIZED);
+            // Task Manager (and some other apps) manage window state via WM_SYSCOMMAND only;
+            // ShowWindow alone is ignored there.
+            _ = NativeMethods.PostMessage(hwnd, NativeMethods.WM_SYSCOMMAND, NativeMethods.SC_MAXIMIZE, IntPtr.Zero);
+            return;
+        }
+
+        _ = NativeMethods.ShowWindow(hwnd, NativeMethods.SW_RESTORE);
+        _ = NativeMethods.PostMessage(hwnd, NativeMethods.WM_SYSCOMMAND, NativeMethods.SC_RESTORE, IntPtr.Zero);
     }
 
     internal bool TryMinimize(IntPtr hwnd)

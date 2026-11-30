@@ -140,6 +140,9 @@ internal static class NativeMethods
     internal const int SW_SHOWNA = 8;
     internal const int SW_RESTORE = 9;
 
+    /// <summary><c>SW_SHOWMAXIMIZED</c> — activate the window and show it maximized.</summary>
+    internal const int SW_SHOWMAXIMIZED = 3;
+
     internal const uint GW_OWNER = 4;
 
     /// <summary>Owner of a top-level popup. <c>SetWindowLongPtr</c> index, not <c>GWL_HWNDPARENT</c> (-8 is the same value).</summary>
@@ -182,6 +185,9 @@ internal static class NativeMethods
 
     /// <summary>SC_MINIMIZE — minimize via syscommand (Task Manager only honors syscommands).</summary>
     internal const IntPtr SC_MINIMIZE = 0xF020;
+
+    /// <summary>SC_MAXIMIZE — maximize via syscommand (Task Manager only honors syscommands).</summary>
+    internal const IntPtr SC_MAXIMIZE = 0xF030;
 
     internal static readonly IntPtr HWND_TOP = new(0);
     internal static readonly IntPtr HWND_BOTTOM = new(1);
@@ -560,6 +566,14 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern IntPtr GetDesktopWindow();
+
+    /// <summary>
+    /// The shell's main window: <c>Progman</c>, or the <c>WorkerW</c> that hosts the desktop when
+    /// explorer re-parents it. It covers its monitor and can be the foreground window, so it must
+    /// never be mistaken for a fullscreen application.
+    /// </summary>
+    [DllImport("user32.dll")]
+    internal static extern IntPtr GetShellWindow();
 
     /// <summary>
     /// Freezes painting of one window until called with <see cref="IntPtr.Zero"/>. Used around

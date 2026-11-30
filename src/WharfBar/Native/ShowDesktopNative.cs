@@ -48,8 +48,23 @@ internal static class ShowDesktopNative
     internal static void Minimize(IntPtr hwnd) =>
         Run(hwnd, NativeMethods.SW_MINIMIZE, "minimize");
 
-    internal static void Restore(IntPtr hwnd) =>
-        Run(hwnd, NativeMethods.SW_RESTORE, "restore");
+    /// <summary>
+    /// Puts back a window Show Desktop minimized. A maximized window is restored maximized, not to
+    /// its floating size (<see cref="WindowRestorePolicy"/>).
+    /// </summary>
+    internal static void Restore(IntPtr hwnd)
+    {
+        bool probe = WindowPlacement.TryGet(hwnd, out int flags, out int showCommand);
+        bool maximized = WindowRestorePolicy.ShouldRestoreMaximized(
+            probe,
+            flags,
+            showCommand,
+            NativeMethods.IsZoomed(hwnd));
+        Run(
+            hwnd,
+            maximized ? NativeMethods.SW_SHOWMAXIMIZED : NativeMethods.SW_RESTORE,
+            maximized ? "restore-maximized" : "restore");
+    }
 
     private static void Run(IntPtr hwnd, int command, string step)
     {

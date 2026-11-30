@@ -2779,5 +2779,701 @@ namespace WharfBar.Resources {
                 return ResourceManager.GetString("ColorPicker_CopiedFormat", resourceCulture);
             }
         }
+        public static string IslandPage_ColorSection {
+            get {
+                return ResourceManager.GetString("IslandPage_ColorSection", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_ColorTitle {
+            get {
+                return ResourceManager.GetString("IslandPage_ColorTitle", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_ColorDescription {
+            get {
+                return ResourceManager.GetString("IslandPage_ColorDescription", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_ColorAlbum {
+            get {
+                return ResourceManager.GetString("IslandPage_ColorAlbum", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_ColorSystem {
+            get {
+                return ResourceManager.GetString("IslandPage_ColorSystem", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_ColorNeutral {
+            get {
+                return ResourceManager.GetString("IslandPage_ColorNeutral", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperSection {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperSection", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperTransitionTitle {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperTransitionTitle", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperTransitionDescription {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperTransitionDescription", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperTransitionOff {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperTransitionOff", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperTransitionFade {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperTransitionFade", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperTransitionBlurFade {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperTransitionBlurFade", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperRespectTitle {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperRespectTitle", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperRespectDescription {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperRespectDescription", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WallpaperAnimationOffHint {
+            get {
+                return ResourceManager.GetString("IslandPage_WallpaperAnimationOffHint", resourceCulture);
+            }
+        }
+
+        public static string About_PlatformFormat {
+            get {
+                return ResourceManager.GetString("About_PlatformFormat", resourceCulture);
+            }
+        }
+
+        public static string Qs_HiddenNetwork {
+            get {
+                return ResourceManager.GetString("Qs_HiddenNetwork", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorServiceNotStarted {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorServiceNotStarted", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorNoAdapter {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorNoAdapter", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorPasswordRequired {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorPasswordRequired", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorProfileFormat {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorProfileFormat", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorConnect {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorConnect", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorDisconnect {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorDisconnect", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorHidden {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorHidden", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorUnconnectable {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorUnconnectable", resourceCulture);
+            }
+        }
+
+        public static string Wifi_ErrorEnterprise {
+            get {
+                return ResourceManager.GetString("Wifi_ErrorEnterprise", resourceCulture);
+            }
+        }
+
+        public static string Bluetooth_UnnamedDevice {
+            get {
+                return ResourceManager.GetString("Bluetooth_UnnamedDevice", resourceCulture);
+            }
+        }
+
+        public static string IslandHub_Wallpaper {
+            get {
+                return ResourceManager.GetString("IslandHub_Wallpaper", resourceCulture);
+            }
+        }
+
+        public static string IslandHub_Shelf {
+            get {
+                return ResourceManager.GetString("IslandHub_Shelf", resourceCulture);
+            }
+        }
+
+        public static string IslandHub_Prompter {
+            get {
+                return ResourceManager.GetString("IslandHub_Prompter", resourceCulture);
+            }
+        }
+
+        public static string IslandHub_Color {
+            get {
+                return ResourceManager.GetString("IslandHub_Color", resourceCulture);
+            }
+        }
+
+        public static string Island_PlayPause {
+            get {
+                return ResourceManager.GetString("Island_PlayPause", resourceCulture);
+            }
+        }
+
+        public static string Island_Play {
+            get {
+                return ResourceManager.GetString("Island_Play", resourceCulture);
+            }
+        }
+
+        public static string Island_Pause {
+            get {
+                return ResourceManager.GetString("Island_Pause", resourceCulture);
+            }
+        }
+
+        public static string Island_Delete {
+            get {
+                return ResourceManager.GetString("Island_Delete", resourceCulture);
+            }
+        }
+
+        public static string Island_RemoveFromList {
+            get {
+                return ResourceManager.GetString("Island_RemoveFromList", resourceCulture);
+            }
+        }
+
+        public static string Island_ShelfEmpty {
+            get {
+                return ResourceManager.GetString("Island_ShelfEmpty", resourceCulture);
+            }
+        }
+
+        public static string Island_ShelfClearTooltip {
+            get {
+                return ResourceManager.GetString("Island_ShelfClearTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_ShelfClear {
+            get {
+                return ResourceManager.GetString("Island_ShelfClear", resourceCulture);
+            }
+        }
+
+        public static string Island_ShelfClearConfirmMessage {
+            get {
+                return ResourceManager.GetString("Island_ShelfClearConfirmMessage", resourceCulture);
+            }
+        }
+
+        public static string Island_ShelfDragAll {
+            get {
+                return ResourceManager.GetString("Island_ShelfDragAll", resourceCulture);
+            }
+        }
+
+        public static string Island_ShelfDragAllTooltip {
+            get {
+                return ResourceManager.GetString("Island_ShelfDragAllTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_MenuOpenFileLocation {
+            get {
+                return ResourceManager.GetString("Island_MenuOpenFileLocation", resourceCulture);
+            }
+        }
+
+        public static string Island_MenuCopyPath {
+            get {
+                return ResourceManager.GetString("Island_MenuCopyPath", resourceCulture);
+            }
+        }
+
+        public static string Island_MenuCopyFile {
+            get {
+                return ResourceManager.GetString("Island_MenuCopyFile", resourceCulture);
+            }
+        }
+
+        public static string Island_MenuOpenWith {
+            get {
+                return ResourceManager.GetString("Island_MenuOpenWith", resourceCulture);
+            }
+        }
+
+        public static string Island_ColorPickTooltip {
+            get {
+                return ResourceManager.GetString("Island_ColorPickTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_ColorPick {
+            get {
+                return ResourceManager.GetString("Island_ColorPick", resourceCulture);
+            }
+        }
+
+        public static string Island_ColorCopyTooltip {
+            get {
+                return ResourceManager.GetString("Island_ColorCopyTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_ColorCopy {
+            get {
+                return ResourceManager.GetString("Island_ColorCopy", resourceCulture);
+            }
+        }
+
+        public static string Island_ColorHint {
+            get {
+                return ResourceManager.GetString("Island_ColorHint", resourceCulture);
+            }
+        }
+
+        public static string Island_ColorNoSelection {
+            get {
+                return ResourceManager.GetString("Island_ColorNoSelection", resourceCulture);
+            }
+        }
+
+        public static string Island_ColorCopied {
+            get {
+                return ResourceManager.GetString("Island_ColorCopied", resourceCulture);
+            }
+        }
+
+        public static string Island_ColorCopyFailed {
+            get {
+                return ResourceManager.GetString("Island_ColorCopyFailed", resourceCulture);
+            }
+        }
+
+        public static string Island_CameraToggleTooltip {
+            get {
+                return ResourceManager.GetString("Island_CameraToggleTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_CameraActive {
+            get {
+                return ResourceManager.GetString("Island_CameraActive", resourceCulture);
+            }
+        }
+
+        public static string Island_CameraNoCamera {
+            get {
+                return ResourceManager.GetString("Island_CameraNoCamera", resourceCulture);
+            }
+        }
+
+        public static string Island_Microphone {
+            get {
+                return ResourceManager.GetString("Island_Microphone", resourceCulture);
+            }
+        }
+
+        public static string Island_MicActive {
+            get {
+                return ResourceManager.GetString("Island_MicActive", resourceCulture);
+            }
+        }
+
+        public static string Island_MicMuted {
+            get {
+                return ResourceManager.GetString("Island_MicMuted", resourceCulture);
+            }
+        }
+
+        public static string Island_MicUnknown {
+            get {
+                return ResourceManager.GetString("Island_MicUnknown", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterPlaceholder {
+            get {
+                return ResourceManager.GetString("Island_PrompterPlaceholder", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterSpeedTooltip {
+            get {
+                return ResourceManager.GetString("Island_PrompterSpeedTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterResetTooltip {
+            get {
+                return ResourceManager.GetString("Island_PrompterResetTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterReset {
+            get {
+                return ResourceManager.GetString("Island_PrompterReset", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterLoadTooltip {
+            get {
+                return ResourceManager.GetString("Island_PrompterLoadTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterPaste {
+            get {
+                return ResourceManager.GetString("Island_PrompterPaste", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterPasteTooltip {
+            get {
+                return ResourceManager.GetString("Island_PrompterPasteTooltip", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterNothingToScroll {
+            get {
+                return ResourceManager.GetString("Island_PrompterNothingToScroll", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterAtBottom {
+            get {
+                return ResourceManager.GetString("Island_PrompterAtBottom", resourceCulture);
+            }
+        }
+
+        public static string Island_PrompterFileFilter {
+            get {
+                return ResourceManager.GetString("Island_PrompterFileFilter", resourceCulture);
+            }
+        }
+
+        public static string WallpaperGallery_Choose {
+            get {
+                return ResourceManager.GetString("WallpaperGallery_Choose", resourceCulture);
+            }
+        }
+
+        public static string WallpaperGallery_NoWallpapers {
+            get {
+                return ResourceManager.GetString("WallpaperGallery_NoWallpapers", resourceCulture);
+            }
+        }
+
+        public static string WallpaperGallery_UserSection {
+            get {
+                return ResourceManager.GetString("WallpaperGallery_UserSection", resourceCulture);
+            }
+        }
+
+        public static string Dock_FolderFirstItems {
+            get {
+                return ResourceManager.GetString("Dock_FolderFirstItems", resourceCulture);
+            }
+        }
+
+        public static string Dock_FolderEmpty {
+            get {
+                return ResourceManager.GetString("Dock_FolderEmpty", resourceCulture);
+            }
+        }
+
+        public static string Dock_OpenInExplorer {
+            get {
+                return ResourceManager.GetString("Dock_OpenInExplorer", resourceCulture);
+            }
+        }
+
+        public static string TopBar_WharfBeing {
+            get {
+                return ResourceManager.GetString("TopBar_WharfBeing", resourceCulture);
+            }
+        }
+
+        public static string TopBarItem_WharfBeing {
+            get {
+                return ResourceManager.GetString("TopBarItem_WharfBeing", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Title {
+            get {
+                return ResourceManager.GetString("WharfBeing_Title", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Tooltip {
+            get {
+                return ResourceManager.GetString("WharfBeing_Tooltip", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Tooltip_Stale {
+            get {
+                return ResourceManager.GetString("WharfBeing_Tooltip_Stale", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Tooltip_StaleNotRunning {
+            get {
+                return ResourceManager.GetString("WharfBeing_Tooltip_StaleNotRunning", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Today {
+            get {
+                return ResourceManager.GetString("WharfBeing_Today", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_GoalFormat {
+            get {
+                return ResourceManager.GetString("WharfBeing_GoalFormat", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Focus {
+            get {
+                return ResourceManager.GetString("WharfBeing_Focus", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_FocusMinutesFormat {
+            get {
+                return ResourceManager.GetString("WharfBeing_FocusMinutesFormat", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_LimitHits {
+            get {
+                return ResourceManager.GetString("WharfBeing_LimitHits", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_TopApps {
+            get {
+                return ResourceManager.GetString("WharfBeing_TopApps", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_NoTopApps {
+            get {
+                return ResourceManager.GetString("WharfBeing_NoTopApps", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_NoData {
+            get {
+                return ResourceManager.GetString("WharfBeing_NoData", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Status_Running {
+            get {
+                return ResourceManager.GetString("WharfBeing_Status_Running", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Status_Stale {
+            get {
+                return ResourceManager.GetString("WharfBeing_Status_Stale", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Status_Closed {
+            get {
+                return ResourceManager.GetString("WharfBeing_Status_Closed", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Status_TrackingOff {
+            get {
+                return ResourceManager.GetString("WharfBeing_Status_TrackingOff", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Open {
+            get {
+                return ResourceManager.GetString("WharfBeing_Open", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Refresh {
+            get {
+                return ResourceManager.GetString("WharfBeing_Refresh", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_LaunchUnavailable {
+            get {
+                return ResourceManager.GetString("WharfBeing_LaunchUnavailable", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_HourShort {
+            get {
+                return ResourceManager.GetString("WharfBeing_HourShort", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_MinuteShort {
+            get {
+                return ResourceManager.GetString("WharfBeing_MinuteShort", resourceCulture);
+            }
+        }
+
+        public static string TopBarPage_WharfBeingSection {
+            get {
+                return ResourceManager.GetString("TopBarPage_WharfBeingSection", resourceCulture);
+            }
+        }
+
+        public static string TopBarPage_WharfBeingDescription {
+            get {
+                return ResourceManager.GetString("TopBarPage_WharfBeingDescription", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_PathLabel {
+            get {
+                return ResourceManager.GetString("WharfBeing_PathLabel", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_PathPlaceholder {
+            get {
+                return ResourceManager.GetString("WharfBeing_PathPlaceholder", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Browse {
+            get {
+                return ResourceManager.GetString("WharfBeing_Browse", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_Start {
+            get {
+                return ResourceManager.GetString("WharfBeing_Start", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_StartUnavailable {
+            get {
+                return ResourceManager.GetString("WharfBeing_StartUnavailable", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_PathDialogTitle {
+            get {
+                return ResourceManager.GetString("WharfBeing_PathDialogTitle", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_FileFilter {
+            get {
+                return ResourceManager.GetString("WharfBeing_FileFilter", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_IslandNoData {
+            get {
+                return ResourceManager.GetString("WharfBeing_IslandNoData", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_AutoStart {
+            get {
+                return ResourceManager.GetString("WharfBeing_AutoStart", resourceCulture);
+            }
+        }
+
+        public static string WharfBeing_AutoStartDescription {
+            get {
+                return ResourceManager.GetString("WharfBeing_AutoStartDescription", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WharfBeingSection {
+            get {
+                return ResourceManager.GetString("IslandPage_WharfBeingSection", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WharfBeingTabTitle {
+            get {
+                return ResourceManager.GetString("IslandPage_WharfBeingTabTitle", resourceCulture);
+            }
+        }
+
+        public static string IslandPage_WharfBeingTabDescription {
+            get {
+                return ResourceManager.GetString("IslandPage_WharfBeingTabDescription", resourceCulture);
+            }
+        }
+
+        public static string IslandHub_Being {
+            get {
+                return ResourceManager.GetString("IslandHub_Being", resourceCulture);
+            }
+        }
+
     }
 }

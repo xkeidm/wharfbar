@@ -367,34 +367,63 @@ public class TrayMenuReanchorTests
         // Diag log: Phone Link's popup timed out under the old 1 s budget.
         Assert.True(TrayMenuReanchor.WatchTimeoutMs >= 2000);
     }
+
+    [Fact]
+    public void ArmedWatch_KeepsLookingForLatePopupsAfterTheFirstMove()
+    {
+        // The watcher must not stop at the first SetWindowPos: an owner that creates its flyout
+        // asynchronously, or repositions it afterwards, is still caught inside the follow-up
+        // window. The re-anchor window (1.5 s / 4 moves) already covers the "moved again" case.
+        Assert.True(TrayMenuReanchor.PostMoveWatchMs >= 1000);
+        Assert.True(TrayMenuReanchor.PostMoveWatchMs <= TrayMenuReanchor.ReassertWindowMs);
+
+        // "late" means: the popup needed more than a moment to appear, but the watch was still up.
+        Assert.True(TrayMenuReanchor.LateMoveMs > 0);
+        Assert.True(TrayMenuReanchor.LateMoveMs < TrayMenuReanchor.WatchTimeoutMs);
+    }
+
+    [Fact]
+    public void ArmHandshake_IsShortButNonZero()
+    {
+        // The caller waits for this before posting the Menu key; it must be a bounded handshake,
+        // not a hang, and the discovery slot is claimed synchronously before it.
+        Assert.True(TrayMenuReanchor.ArmTimeoutMs > 0);
+        Assert.True(TrayMenuReanchor.ArmTimeoutMs <= 1000);
+    }
 }
 
 /// <summary>
-/// The process-wide single-watcher gate. One discovery watch at a time, and one owning watch per
-/// moved hwnd: a second click's watch may supersede an older claim (the newest click's anchor
-/// wins) but the older reassert loop then stops. This replaces the two competing watches that
-/// moved the same #32768 menu to 1375,33 and 1345,33 every 30–60 ms.
+/// The process-wide single-watcher gate. One active discovery watch at a time, and one owning
+/// watch per moved hwnd: a newer click <b>supersedes</b> the older discovery (a rejected second
+/// watch left its menu at the bottom edge — the intermittent "sometimes it opens below" report)
+/// and supersedes its claims, so the older watch stops instead of fighting.
 /// </summary>
 public class ReanchorWatchGateTests
 {
     private static IntPtr Hwnd(long value) => new(value);
 
     [Fact]
-    public void OnlyOneDiscoveryWatch_RunsAtATime()
+    public void ANewerDiscoveryWatch_SupersedesTheOlderOne()
     {
         var gate = new ReanchorWatchGate();
         long first = gate.TryBeginWatch();
-
         Assert.NotEqual(0, first);
         Assert.True(gate.IsWatching(first));
-        Assert.Equal(0, gate.TryBeginWatch()); // rejected: no competing watch
-
-        gate.EndWatch(first);
-        Assert.False(gate.IsWatching(first));
 
         long second = gate.TryBeginWatch();
         Assert.NotEqual(0, second);
         Assert.NotEqual(first, second);
+
+        // The older watch sees this and stops without moving anything; the newer one owns the slot.
+        Assert.False(gate.IsWatching(first));
+        Assert.True(gate.IsWatching(second));
+
+        gate.EndWatch(second);
+        Assert.False(gate.IsWatching(second));
+
+        long third = gate.TryBeginWatch();
+        Assert.NotEqual(0, third);
+        Assert.NotEqual(second, third);
     }
 
     [Fact]
@@ -402,13 +431,11 @@ public class ReanchorWatchGateTests
     {
         var gate = new ReanchorWatchGate();
         long first = gate.TryBeginWatch();
-        gate.EndWatch(first);
-
         long second = gate.TryBeginWatch();
-        gate.EndWatch(first); // the old attempt's finally block runs late
+
+        gate.EndWatch(first); // the superseded attempt's finally block runs late
 
         Assert.True(gate.IsWatching(second));
-        Assert.Equal(0, gate.TryBeginWatch());
     }
 
     [Fact]

@@ -923,11 +923,12 @@ public partial class TopBarWindow
             return IslandHubTab.Shelf;
         }
 
-        IslandHubTab tab = IslandHub.Resolve(cfg.HubTab, musicAvailable);
+        IslandHubTab tab = IslandHub.Resolve(cfg.HubTab, musicAvailable, cfg.WharfBeingTab);
         return tab == IslandHubTab.Shelf && !cfg.ShelfTab ? IslandHubTab.Clipboard
             : tab == IslandHubTab.ColorPicker && !cfg.ColorPickerTab ? IslandHubTab.Clipboard
             : tab == IslandHubTab.Prompter && !cfg.PrompterTab ? IslandHubTab.Clipboard
             : tab == IslandHubTab.Camera && !cfg.CameraTab ? IslandHubTab.Clipboard
+            : tab == IslandHubTab.WharfBeing && !cfg.WharfBeingTab ? IslandHubTab.Clipboard
             : tab;
     }
 
@@ -1845,6 +1846,9 @@ public partial class TopBarWindow
         if (Monitor.IsPrimary && Island is { } island)
         {
             IslandHost.Attach(island);
+            // WharfBeing card: the read-only data source is attached for the open panel's lifetime
+            // only (released by IslandHost.Detach on close); the card re-reads when its tab opens.
+            IslandHost.AttachWharfBeing(_engine.WharfBeing);
         }
 
         if (_presence is not null)

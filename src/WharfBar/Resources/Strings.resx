@@ -815,12 +815,9 @@ File copies on disk are not deleted; you need to remove them separately with “
     <value>WharfBar: restricted launch</value>
   </data>
   <data name="Startup_RestrictedLaunch_Message" xml:space="preserve">
-    <value>WharfBar was started with restricted permissions (for example from a sandboxed workspace or terminal). Windows does not let it hide the taskbar or reserve the top edge of the screen, so the desktop will not line up with the bar. Settings changes will not be saved in this mode.
+    <value>WharfBar was started with restricted permissions (for example from a sandboxed workspace, script or terminal). Windows does not let it hide the taskbar or reserve the top edge of the screen, so the bar and dock cannot line up with the desktop. WharfBar will not start in that state.
 
-Start WharfBar outside the sandbox: copy the built files out of the sandboxed folder (for example to %LOCALAPPDATA%\WharfBar) and run WharfBar.exe there, or start run.bat from a normal terminal.
-
-OK: continue anyway
-Cancel: quit</value>
+OK closes this window. Start WharfBar normally instead: use the Start menu or the desktop shortcut for an installed copy, copy the built files out of the sandboxed folder (for example to %LOCALAPPDATA%\WharfBar) and run WharfBar.exe there, or start run.bat from a normal terminal.</value>
   </data>
   <data name="ColorPicker_Title" xml:space="preserve">
     <value>Color picker</value>
@@ -1127,5 +1124,354 @@ Cancel: quit</value>
   </data>
   <data name="Onboarding_FinishReplay" xml:space="preserve">
     <value>Done</value>
+  </data>
+
+  <data name="IslandPage_ColorSection" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="IslandPage_ColorTitle" xml:space="preserve">
+    <value>Island color</value>
+  </data>
+  <data name="IslandPage_ColorDescription" xml:space="preserve">
+    <value>Album color: while music plays, paints the pill and panel with the color taken from the cover art. System color: always the accent color. Neutral: no color.</value>
+  </data>
+  <data name="IslandPage_ColorAlbum" xml:space="preserve">
+    <value>Album color</value>
+  </data>
+  <data name="IslandPage_ColorSystem" xml:space="preserve">
+    <value>System color</value>
+  </data>
+  <data name="IslandPage_ColorNeutral" xml:space="preserve">
+    <value>Neutral</value>
+  </data>
+  <data name="IslandPage_WallpaperSection" xml:space="preserve">
+    <value>Wallpaper</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionTitle" xml:space="preserve">
+    <value>Transition effect</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionDescription" xml:space="preserve">
+    <value>Animation applied while the wallpaper changes.</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionFade" xml:space="preserve">
+    <value>Fade</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionBlurFade" xml:space="preserve">
+    <value>Blur + fade</value>
+  </data>
+  <data name="IslandPage_WallpaperRespectTitle" xml:space="preserve">
+    <value>Follow Windows animation</value>
+  </data>
+  <data name="IslandPage_WallpaperRespectDescription" xml:space="preserve">
+    <value>When on, the transition is not applied if Accessibility → Visual effects → Animation effects is turned off in Windows.</value>
+  </data>
+  <data name="IslandPage_WallpaperAnimationOffHint" xml:space="preserve">
+    <value>Animation effects are off in Windows — the transition is not applied. Turn off tracking to still use the effect.</value>
+  </data>
+  <data name="About_PlatformFormat" xml:space="preserve">
+    <value>.NET {0} — {1}</value>
+  </data>
+  <data name="Qs_HiddenNetwork" xml:space="preserve">
+    <value>(Hidden network)</value>
+  </data>
+  <data name="Wifi_ErrorServiceNotStarted" xml:space="preserve">
+    <value>Wi-Fi service could not be started</value>
+  </data>
+  <data name="Wifi_ErrorNoAdapter" xml:space="preserve">
+    <value>Adapter not found</value>
+  </data>
+  <data name="Wifi_ErrorPasswordRequired" xml:space="preserve">
+    <value>Password required</value>
+  </data>
+  <data name="Wifi_ErrorProfileFormat" xml:space="preserve">
+    <value>Could not create profile (error {0})</value>
+  </data>
+  <data name="Wifi_ErrorConnect" xml:space="preserve">
+    <value>Could not connect</value>
+  </data>
+  <data name="Wifi_ErrorDisconnect" xml:space="preserve">
+    <value>Could not disconnect</value>
+  </data>
+  <data name="Wifi_ErrorHidden" xml:space="preserve">
+    <value>Cannot connect to a hidden network from here</value>
+  </data>
+  <data name="Wifi_ErrorUnconnectable" xml:space="preserve">
+    <value>Cannot connect to this network</value>
+  </data>
+  <data name="Wifi_ErrorEnterprise" xml:space="preserve">
+    <value>Enterprise network — connect from Wi-Fi settings</value>
+  </data>
+  <data name="Bluetooth_UnnamedDevice" xml:space="preserve">
+    <value>(Unnamed device)</value>
+  </data>
+  <data name="IslandHub_Wallpaper" xml:space="preserve">
+    <value>Wallpaper</value>
+  </data>
+  <data name="IslandHub_Shelf" xml:space="preserve">
+    <value>Shelf</value>
+  </data>
+  <data name="IslandHub_Prompter" xml:space="preserve">
+    <value>Prompter</value>
+  </data>
+  <data name="IslandHub_Color" xml:space="preserve">
+    <value>Color</value>
+  </data>
+  <data name="IslandHub_Being" xml:space="preserve">
+    <value>Wellbeing</value>
+  </data>
+  <data name="Island_PlayPause" xml:space="preserve">
+    <value>Play/Pause</value>
+  </data>
+  <data name="Island_Play" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="Island_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Island_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Island_RemoveFromList" xml:space="preserve">
+    <value>Remove from list</value>
+  </data>
+  <data name="Island_ShelfEmpty" xml:space="preserve">
+    <value>Dropped file entries stay here with their names — hold a chip and drag it to a folder.</value>
+  </data>
+  <data name="Island_ShelfClearTooltip" xml:space="preserve">
+    <value>Clears the shelf list; also deletes the copies under %AppData%\WharfBar\Drop (asks for confirmation).</value>
+  </data>
+  <data name="Island_ShelfClear" xml:space="preserve">
+    <value>Empty shelf</value>
+  </data>
+  <data name="Island_ShelfClearConfirmMessage" xml:space="preserve">
+    <value>The shelf list will be cleared; the copies under %AppData%\WharfBar\Drop will be deleted too. Continue?</value>
+  </data>
+  <data name="Island_ShelfDragAll" xml:space="preserve">
+    <value>Drag all out</value>
+  </data>
+  <data name="Island_ShelfDragAllTooltip" xml:space="preserve">
+    <value>Hold and drag to a folder</value>
+  </data>
+  <data name="Island_MenuOpenFileLocation" xml:space="preserve">
+    <value>Open file location</value>
+  </data>
+  <data name="Island_MenuCopyPath" xml:space="preserve">
+    <value>Copy path</value>
+  </data>
+  <data name="Island_MenuCopyFile" xml:space="preserve">
+    <value>Copy file</value>
+  </data>
+  <data name="Island_MenuOpenWith" xml:space="preserve">
+    <value>Open with app</value>
+  </data>
+  <data name="Island_ColorPickTooltip" xml:space="preserve">
+    <value>Samples the color from the screen under the cursor; the HEX is written to the clipboard (Esc to cancel).</value>
+  </data>
+  <data name="Island_ColorPick" xml:space="preserve">
+    <value>Pick screen color</value>
+  </data>
+  <data name="Island_ColorCopyTooltip" xml:space="preserve">
+    <value>Copies the selected color's HEX code to the clipboard.</value>
+  </data>
+  <data name="Island_ColorCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Island_ColorHint" xml:space="preserve">
+    <value>The screen picker darkens the whole screen: click the color under the cursor to copy it to the clipboard as HEX; press Esc to cancel.</value>
+  </data>
+  <data name="Island_ColorNoSelection" xml:space="preserve">
+    <value>No color selected yet</value>
+  </data>
+  <data name="Island_ColorCopied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="Island_ColorCopyFailed" xml:space="preserve">
+    <value>Could not copy</value>
+  </data>
+  <data name="Island_CameraToggleTooltip" xml:space="preserve">
+    <value>Turns the camera preview on or off</value>
+  </data>
+  <data name="Island_CameraActive" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="Island_CameraNoCamera" xml:space="preserve">
+    <value>No camera</value>
+  </data>
+  <data name="Island_Microphone" xml:space="preserve">
+    <value>Microphone</value>
+  </data>
+  <data name="Island_MicActive" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="Island_MicMuted" xml:space="preserve">
+    <value>Muted</value>
+  </data>
+  <data name="Island_MicUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Island_PrompterPlaceholder" xml:space="preserve">
+    <value>Type text, paste from clipboard, or load a .txt…</value>
+  </data>
+  <data name="Island_PrompterSpeedTooltip" xml:space="preserve">
+    <value>Reading speed</value>
+  </data>
+  <data name="Island_PrompterResetTooltip" xml:space="preserve">
+    <value>Restarts scrolling from the top; the text is kept.</value>
+  </data>
+  <data name="Island_PrompterReset" xml:space="preserve">
+    <value>Back to start</value>
+  </data>
+  <data name="Island_PrompterLoadTooltip" xml:space="preserve">
+    <value>Load a text file (.txt)</value>
+  </data>
+  <data name="Island_PrompterPaste" xml:space="preserve">
+    <value>Paste from clipboard</value>
+  </data>
+  <data name="Island_PrompterPasteTooltip" xml:space="preserve">
+    <value>Takes the most recently copied text from the island history into the editor</value>
+  </data>
+  <data name="Island_PrompterNothingToScroll" xml:space="preserve">
+    <value>Nothing to scroll; a longer text that does not fit the editor is required.</value>
+  </data>
+  <data name="Island_PrompterAtBottom" xml:space="preserve">
+    <value>Scroll is at the bottom; use Back to start to start over.</value>
+  </data>
+  <data name="Island_PrompterFileFilter" xml:space="preserve">
+    <value>Text file (*.txt)|*.txt</value>
+  </data>
+  <data name="WallpaperGallery_Choose" xml:space="preserve">
+    <value>Choose wallpaper</value>
+  </data>
+  <data name="WallpaperGallery_NoWallpapers" xml:space="preserve">
+    <value>No wallpapers. You can add images to the folder.</value>
+  </data>
+  <data name="WallpaperGallery_UserSection" xml:space="preserve">
+    <value>Yours</value>
+  </data>
+  <data name="Dock_FolderFirstItems" xml:space="preserve">
+    <value>First {0} items</value>
+  </data>
+  <data name="Dock_FolderEmpty" xml:space="preserve">
+    <value>Folder is empty</value>
+  </data>
+  <data name="Dock_OpenInExplorer" xml:space="preserve">
+    <value>Open in Explorer</value>
+  </data>
+  <data name="TopBar_WharfBeing" xml:space="preserve">
+    <value>WharfBeing screen time</value>
+  </data>
+  <data name="TopBarItem_WharfBeing" xml:space="preserve">
+    <value>WharfBeing</value>
+  </data>
+  <data name="WharfBeing_Title" xml:space="preserve">
+    <value>WharfBeing</value>
+  </data>
+  <data name="WharfBeing_Tooltip" xml:space="preserve">
+    <value>WharfBeing · today {0}</value>
+  </data>
+  <data name="WharfBeing_Tooltip_Stale" xml:space="preserve">
+    <value>The WharfBeing summary is out of date.</value>
+  </data>
+  <data name="WharfBeing_Tooltip_StaleNotRunning" xml:space="preserve">
+    <value>WharfBeing may not be running; the summary is out of date.</value>
+  </data>
+  <data name="WharfBeing_Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="WharfBeing_GoalFormat" xml:space="preserve">
+    <value>Goal: {0}</value>
+  </data>
+  <data name="WharfBeing_Focus" xml:space="preserve">
+    <value>Focus today</value>
+  </data>
+  <data name="WharfBeing_FocusMinutesFormat" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="WharfBeing_LimitHits" xml:space="preserve">
+    <value>Limit hits</value>
+  </data>
+  <data name="WharfBeing_TopApps" xml:space="preserve">
+    <value>Top apps</value>
+  </data>
+  <data name="WharfBeing_NoTopApps" xml:space="preserve">
+    <value>No app data yet</value>
+  </data>
+  <data name="WharfBeing_NoData" xml:space="preserve">
+    <value>No WharfBeing summary yet</value>
+  </data>
+  <data name="WharfBeing_Status_Running" xml:space="preserve">
+    <value>WharfBeing is running</value>
+  </data>
+  <data name="WharfBeing_Status_Stale" xml:space="preserve">
+    <value>WharfBeing is not up to date</value>
+  </data>
+  <data name="WharfBeing_Status_Closed" xml:space="preserve">
+    <value>WharfBeing is off</value>
+  </data>
+  <data name="WharfBeing_Status_TrackingOff" xml:space="preserve">
+    <value>Tracking is off</value>
+  </data>
+  <data name="WharfBeing_Open" xml:space="preserve">
+    <value>Open WharfBeing</value>
+  </data>
+  <data name="WharfBeing_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="WharfBeing_LaunchUnavailable" xml:space="preserve">
+    <value>WharfBeing was not found. Choose its executable in Settings → Top bar.</value>
+  </data>
+  <data name="WharfBeing_HourShort" xml:space="preserve">
+    <value>h</value>
+  </data>
+  <data name="WharfBeing_MinuteShort" xml:space="preserve">
+    <value>m</value>
+  </data>
+  <data name="TopBarPage_WharfBeingSection" xml:space="preserve">
+    <value>WharfBeing</value>
+  </data>
+  <data name="TopBarPage_WharfBeingDescription" xml:space="preserve">
+    <value>Reads the WharfBeing digital-wellbeing summary and shows today's screen time on the bar.</value>
+  </data>
+  <data name="WharfBeing_PathLabel" xml:space="preserve">
+    <value>Executable</value>
+  </data>
+  <data name="WharfBeing_PathPlaceholder" xml:space="preserve">
+    <value>No path selected</value>
+  </data>
+  <data name="WharfBeing_Browse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="WharfBeing_Start" xml:space="preserve">
+    <value>Start WharfBeing</value>
+  </data>
+  <data name="WharfBeing_StartUnavailable" xml:space="preserve">
+    <value>Choose WharfBeing.exe first.</value>
+  </data>
+  <data name="WharfBeing_PathDialogTitle" xml:space="preserve">
+    <value>Choose WharfBeing.exe</value>
+  </data>
+  <data name="WharfBeing_FileFilter" xml:space="preserve">
+    <value>WharfBeing (WharfBeing.exe)|WharfBeing.exe|Programs (*.exe)|*.exe</value>
+  </data>
+  <data name="WharfBeing_IslandNoData" xml:space="preserve">
+    <value>WharfBeing hasn't published any data yet</value>
+  </data>
+  <data name="WharfBeing_AutoStart" xml:space="preserve">
+    <value>Start with WharfBar</value>
+  </data>
+  <data name="WharfBeing_AutoStartDescription" xml:space="preserve">
+    <value>Starts WharfBeing in the background when WharfBar starts. It keeps running after WharfBar exits.</value>
+  </data>
+  <data name="IslandPage_WharfBeingSection" xml:space="preserve">
+    <value>WharfBeing</value>
+  </data>
+  <data name="IslandPage_WharfBeingTabTitle" xml:space="preserve">
+    <value>WharfBeing tab on the island</value>
+  </data>
+  <data name="IslandPage_WharfBeingTabDescription" xml:space="preserve">
+    <value>Shows today's screen time and goal progress inside the island panel.</value>
   </data>
 </root>

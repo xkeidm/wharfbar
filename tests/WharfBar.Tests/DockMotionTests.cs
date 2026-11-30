@@ -43,6 +43,17 @@ public class DockMotionTests
     }
 
     [Fact]
+    public void Gap_IsAQuickEaseOutSpan()
+    {
+        DockMotionSpec gap = DockMotion.Gap(0d, 1d);
+
+        Assert.Equal(120, DockMotion.GapDurationMs);
+        Assert.Equal(TimeSpan.FromMilliseconds(120), DockMotion.GapDuration);
+        Assert.Equal(DockMotion.GapDuration, gap.Duration);
+        Assert.Equal(DockMotionEase.EaseOut, gap.Ease);
+    }
+
+    [Fact]
     public void Scale_TracksPresenceAndStaysAtOrBelowRest()
     {
         Assert.Equal(DockMotion.CollapsedScale, DockMotion.ScaleFor(0d));

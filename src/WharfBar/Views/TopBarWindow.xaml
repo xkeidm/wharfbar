@@ -393,6 +393,27 @@
                                Text="&#xE701;" />
                 </Border>
 
+                <!-- WharfBeing screen time: compact glyph + today's duration. Hidden until the
+                     tracker publishes a usable summary (like media without a session); stale data
+                     renders dimmed. The slot never grows the 30 DIP bar. -->
+                <Border x:Name="WharfBeingButton"
+                        Style="{StaticResource StatusHit}"
+                        Padding="6,2,6,2"
+                        Visibility="Collapsed">
+                    <Border.ToolTip>
+                        <ToolTip Content="{x:Static res:Strings.TopBar_WharfBeing}" />
+                    </Border.ToolTip>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="WharfBeingGlyph"
+                                   Style="{StaticResource StatusGlyph}"
+                                   Text="&#xE81C;" />
+                        <TextBlock x:Name="WharfBeingText"
+                                   Style="{StaticResource StatusLabel}"
+                                   Margin="2,0,0,0"
+                                   Text="" />
+                    </StackPanel>
+                </Border>
+
                 <StackPanel x:Name="BatteryGroup"
                             Orientation="Horizontal"
                             Background="Transparent"
@@ -436,6 +457,19 @@
 
             <!-- Insertion caret for a status-strip drag. Overlay, so the slot measure stays put. -->
             <Border x:Name="StatusDropCue"
+                    Width="2"
+                    Height="18"
+                    Margin="0"
+                    CornerRadius="1"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed"
+                    Background="{DynamicResource AccentFillColorDefaultBrush}" />
+
+            <!-- Insertion caret for a mirrored-tray reorder drag (top bar → top bar). Overlay: the
+                 tray strip's measure stays put while the dragged icon is dimmed in place. -->
+            <Border x:Name="TrayDropCue"
                     Width="2"
                     Height="18"
                     Margin="0"
@@ -499,6 +533,18 @@
                    VerticalOffset="10"
                    Opened="OnMediaPopupOpened">
                 <local:MediaFlyout x:Name="MediaHost" />
+            </Popup>
+
+            <!-- WharfBeing flyout (digital-wellbeing summary; read-only file integration) -->
+            <Popup x:Name="WharfBeingPopup"
+                   Placement="Bottom"
+                   PlacementTarget="{Binding ElementName=WharfBeingButton}"
+                   StaysOpen="True"
+                   AllowsTransparency="True"
+                   PopupAnimation="None"
+                   VerticalOffset="10"
+                   Opened="OnWharfBeingPopupOpened">
+                <local:WharfBeingFlyout x:Name="WharfBeingHost" />
             </Popup>
 
             <!-- Parked mirror icons. Same layered popup as the other flyouts; the bar stays Mica. -->

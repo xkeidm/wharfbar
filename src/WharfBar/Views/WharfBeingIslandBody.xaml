@@ -1,0 +1,180 @@
+<UserControl x:Class="WharfBar.Views.WharfBeingIslandBody"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="clr-namespace:WharfBar.Resources"
+             Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <!-- Compact WharfBeing card inside the existing island panel (one Popup; the island body
+         crossfade/height rules apply). Every brush is a live DynamicResource reference and the
+         code-built top-app rows use SetResourceReference, so a light/dark or accent swap repaints
+         an open panel without a rebuild. -->
+    <UserControl.Resources>
+        <Style x:Key="BeingCaption" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource AppTextFontFamily}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="BeingValue" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{DynamicResource AppTextFontFamily}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="BeingButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,5" />
+            <Setter Property="FontFamily" Value="{DynamicResource AppTextFontFamily}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonPlate"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonPlate" Property="Background"
+                                        Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonPlate" Property="Background"
+                                        Value="{DynamicResource ControlFillColorTertiaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="BeingPrimaryButton" TargetType="Button" BasedOn="{StaticResource BeingButton}">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="BeingBody">
+        <StackPanel>
+            <!-- Identity + status line (running / stale / not running / tracking off). The status
+                 line stays visible in every state except the no-data empty state. -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                <TextBlock FontFamily="{DynamicResource AppIconFontFamily}"
+                           FontSize="14"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                           Text="&#xE81C;" />
+                <TextBlock Text="{x:Static res:Strings.WharfBeing_Title}"
+                           Margin="7,0,0,0"
+                           VerticalAlignment="Center"
+                           FontFamily="{DynamicResource AppTextFontFamily}"
+                           FontSize="12"
+                           FontWeight="SemiBold" />
+                <TextBlock x:Name="StatusText"
+                           Style="{StaticResource BeingCaption}"
+                           Margin="10,0,0,0"
+                           VerticalAlignment="Center"
+                           Text="" />
+            </StackPanel>
+
+            <!-- Payload: hidden entirely when there is no usable summary. -->
+            <StackPanel x:Name="DataPanel" Visibility="Collapsed">
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="{x:Static res:Strings.WharfBeing_Today}"
+                                   Style="{StaticResource BeingCaption}" />
+                        <TextBlock x:Name="TodayText"
+                                   FontFamily="{DynamicResource AppTextFontFamily}"
+                                   FontSize="30"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   Margin="0,1,0,0"
+                                   Text="--" />
+                    </StackPanel>
+                    <TextBlock x:Name="GoalPercentText"
+                               Style="{StaticResource BeingCaption}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Bottom"
+                               Margin="0,0,0,4"
+                               Text="" />
+                </Grid>
+
+                <!-- Goal progress (hidden when the summary has no goal). -->
+                <StackPanel x:Name="GoalPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                    <Grid Height="6" ClipToBounds="True">
+                        <Border CornerRadius="3" Background="{DynamicResource ControlFillColorDefaultBrush}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="GoalFillColumn" Width="0*" />
+                                <ColumnDefinition x:Name="GoalRestColumn" Width="1*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0"
+                                    CornerRadius="3"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                        </Grid>
+                    </Grid>
+                    <TextBlock x:Name="GoalLabel" Style="{StaticResource BeingCaption}" Margin="0,5,0,0" />
+                </StackPanel>
+
+                <!-- Focus + limit hits -->
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{x:Static res:Strings.WharfBeing_Focus}" Style="{StaticResource BeingCaption}" />
+                        <TextBlock x:Name="FocusText" Style="{StaticResource BeingValue}" Margin="0,1,0,0" Text="--" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{x:Static res:Strings.WharfBeing_LimitHits}" Style="{StaticResource BeingCaption}" />
+                        <TextBlock x:Name="LimitText" Style="{StaticResource BeingValue}" Margin="0,1,0,0" Text="--" />
+                    </StackPanel>
+                </Grid>
+
+                <Border Height="1"
+                        Margin="0,11,0,8"
+                        Background="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                <TextBlock Text="{x:Static res:Strings.WharfBeing_TopApps}" Style="{StaticResource BeingCaption}" />
+                <StackPanel x:Name="TopAppsPanel" Margin="0,5,0,0" />
+                <TextBlock x:Name="NoAppsText"
+                           Text="{x:Static res:Strings.WharfBeing_NoTopApps}"
+                           Style="{StaticResource BeingCaption}"
+                           Margin="0,5,0,0"
+                           Visibility="Collapsed" />
+            </StackPanel>
+
+            <!-- No data: a gentle line (never an error) plus the open action below. -->
+            <TextBlock x:Name="EmptyText"
+                       Text="{x:Static res:Strings.WharfBeing_IslandNoData}"
+                       Style="{StaticResource BeingCaption}"
+                       TextWrapping="Wrap"
+                       Margin="0,2,0,2"
+                       Visibility="Collapsed" />
+
+            <!-- Actions: Open (or Start) + Refresh. -->
+            <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
+                <Button x:Name="OpenButton"
+                        Style="{StaticResource BeingPrimaryButton}"
+                        Content="{x:Static res:Strings.WharfBeing_Start}"
+                        Click="OnOpenClick" />
+                <Button x:Name="RefreshButton"
+                        Style="{StaticResource BeingButton}"
+                        Content="{x:Static res:Strings.WharfBeing_Refresh}"
+                        Margin="8,0,0,0"
+                        Click="OnRefreshClick" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

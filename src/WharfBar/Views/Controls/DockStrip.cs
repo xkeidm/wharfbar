@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using WharfBar.Services;
 
 namespace WharfBar.Views.Controls;
@@ -43,6 +44,8 @@ internal sealed class DockStrip : Panel
     private bool _presented;
     private bool _hasLiveWidth;
     private double _liveWidth;
+    private int _gapEpoch;
+    private int _gapTransitionEpoch;
 
     public DockStrip()
     {
@@ -101,6 +104,50 @@ internal sealed class DockStrip : Panel
         get => (double)GetValue(CursorPositionProperty);
         set => SetValue(CursorPositionProperty, value);
     }
+
+    /// <summary>
+    /// Insertion-gap presence: 0 is a closed strip, 1 is a full icon slot. Driven by an animation
+    /// while a tile is dragged with the pointer, so the neighbors slide instead of jumping.
+    /// </summary>
+    public static readonly DependencyProperty InsertionGapProperty =
+        DependencyProperty.Register(
+            nameof(InsertionGap),
+            typeof(double),
+            typeof(DockStrip),
+            new PropertyMetadata(0d, OnMagnificationStateChanged));
+
+    public double InsertionGap
+    {
+        get => (double)GetValue(InsertionGapProperty);
+        set => SetValue(InsertionGapProperty, value);
+    }
+
+    /// <summary>
+    /// 0 → 1 while the gap slides from <see cref="InsertionGapFromIndex"/> to
+    /// <see cref="InsertionGapIndex"/>: the cells in between interpolate their shift, so dragging
+    /// the pointer across several icons does not snap the strip.
+    /// </summary>
+    public static readonly DependencyProperty InsertionGapTransitionProperty =
+        DependencyProperty.Register(
+            nameof(InsertionGapTransition),
+            typeof(double),
+            typeof(DockStrip),
+            new PropertyMetadata(1d, OnMagnificationStateChanged));
+
+    public double InsertionGapTransition
+    {
+        get => (double)GetValue(InsertionGapTransitionProperty);
+        set => SetValue(InsertionGapTransitionProperty, value);
+    }
+
+    /// <summary>
+    /// Slot the dragged tile would land before, or -1 when no gap is shown. The strip only *draws*
+    /// the gap; the drop decision stays with <c>DockReorder</c> / the window.
+    /// </summary>
+    internal int InsertionGapIndex { get; private set; } = -1;
+
+    /// <summary>Slot the gap is sliding away from; equals <see cref="InsertionGapIndex"/> when settled.</summary>
+    private int InsertionGapFromIndex { get; set; } = -1;
 
     public IReadOnlyList<DockItemCell> Cells => _cells;
 
@@ -281,21 +328,170 @@ internal sealed class DockStrip : Panel
     /// while magnified. Returns <see cref="SettledSlotCount"/> to mean "append at the end".
     /// Exiting slots are already omitted, so the index matches the settled strip.
     /// </summary>
-    public int ResolveInsertIndex(double x)
+    public int ResolveInsertIndex(double x) =>
+        DockReorder.InsertionIndexFromAxis(x, _centers, SettledSlotCount);
+
+    /// <summary>
+    /// Shows the live insertion gap. Opening eases over <see cref="DockMotion.GapDurationMs"/>;
+    /// a move keeps the full width and only slides the slot.
+    /// </summary>
+    internal void ShowInsertionGap(int index)
     {
-        int count = SettledSlotCount;
-        if (count == 0)
+        int clamped = Math.Clamp(index, 0, SettledSlotCount);
+        bool opening = InsertionGapIndex < 0 || InsertionGap < 0.999d;
+        InsertionGapFromIndex = clamped;
+        InsertionGapIndex = clamped;
+        SnapInsertionGapTransition();
+        if (opening)
         {
-            return 0;
+            AnimateInsertionGap(1d);
         }
 
-        if (x > _centers[count - 1])
+        InvalidateMeasure();
+    }
+
+    /// <summary>Moves an open gap to another slot; the cells between the two slots slide over 120 ms.</summary>
+    internal void MoveInsertionGap(int index)
+    {
+        if (InsertionGapIndex < 0)
         {
-            return count;
+            ShowInsertionGap(index);
+            return;
         }
 
-        double slot = HitTestCursor(x);
-        return Math.Clamp((int)Math.Floor(slot + 0.5d), 0, count);
+        int clamped = Math.Clamp(index, 0, SettledSlotCount);
+        if (clamped == InsertionGapIndex)
+        {
+            return;
+        }
+
+        InsertionGapFromIndex = InsertionGapIndex;
+        InsertionGapIndex = clamped;
+        AnimateInsertionGapTransition();
+        InvalidateMeasure();
+    }
+
+    /// <summary>Eases the gap shut; no-op when none is shown. Clears the slot when it settles.</summary>
+    internal void HideInsertionGap()
+    {
+        if (InsertionGapIndex < 0 && InsertionGap <= 0.001d)
+        {
+            return;
+        }
+
+        AnimateInsertionGap(0d);
+    }
+
+    /// <summary>Total extra extent the open gap adds: one icon plus the gap that follows it.</summary>
+    private double InsertionGapShift
+    {
+        get
+        {
+            if (InsertionGapIndex < 0)
+            {
+                return 0d;
+            }
+
+            return (IconSize + IconGap) * Math.Clamp(InsertionGap, 0d, 1d);
+        }
+    }
+
+    /// <summary>
+    /// Shift of one cell while the gap slides. A cell after the old slot and before the new one
+    /// crosses the gap, so its shift interpolates between the two settled layouts.
+    /// </summary>
+    private double GapShiftForCell(int index)
+    {
+        double width = InsertionGapShift;
+        if (width <= 0d || index < 0)
+        {
+            return 0d;
+        }
+
+        double from = InsertionGapFromIndex >= 0 && index >= Math.Min(InsertionGapFromIndex, _cells.Count) ? 1d : 0d;
+        double to = index >= Math.Min(InsertionGapIndex, _cells.Count) ? 1d : 0d;
+        if (from == to)
+        {
+            return width * to;
+        }
+
+        double t = Math.Clamp(InsertionGapTransition, 0d, 1d);
+        return width * (from + ((to - from) * t));
+    }
+
+    private void SnapInsertionGapTransition()
+    {
+        BeginAnimation(InsertionGapTransitionProperty, null);
+        InsertionGapTransition = 1d;
+    }
+
+    private void AnimateInsertionGapTransition()
+    {
+        if (!MotionEnabled)
+        {
+            SnapInsertionGapTransition();
+            InsertionGapFromIndex = InsertionGapIndex;
+            InvalidateMeasure();
+            return;
+        }
+
+        _gapTransitionEpoch++;
+        int token = _gapTransitionEpoch;
+        BeginAnimation(InsertionGapTransitionProperty, null);
+        InsertionGapTransition = 0d;
+        DoubleAnimation animation = DockMotion.Create(DockMotion.Gap(0d, 1d), () =>
+        {
+            if (token != _gapTransitionEpoch)
+            {
+                return;
+            }
+
+            BeginAnimation(InsertionGapTransitionProperty, null);
+            InsertionGapTransition = 1d;
+            InsertionGapFromIndex = InsertionGapIndex;
+            InvalidateMeasure();
+        });
+        BeginAnimation(InsertionGapTransitionProperty, animation);
+    }
+
+    private void AnimateInsertionGap(double to)
+    {
+        _gapEpoch++;
+        int token = _gapEpoch;
+        if (!MotionEnabled)
+        {
+            BeginAnimation(InsertionGapProperty, null);
+            InsertionGap = to;
+            if (to <= 0.001d)
+            {
+                InsertionGapIndex = -1;
+                InsertionGapFromIndex = -1;
+                SnapInsertionGapTransition();
+            }
+
+            InvalidateMeasure();
+            return;
+        }
+
+        DoubleAnimation animation = DockMotion.Create(DockMotion.Gap(InsertionGap, to), () =>
+        {
+            if (token != _gapEpoch)
+            {
+                return;
+            }
+
+            if (to <= 0.001d)
+            {
+                BeginAnimation(InsertionGapProperty, null);
+                InsertionGap = 0d;
+                InsertionGapIndex = -1;
+                InsertionGapFromIndex = -1;
+                SnapInsertionGapTransition();
+            }
+
+            InvalidateMeasure();
+        });
+        BeginAnimation(InsertionGapProperty, animation);
     }
 
     /// <summary>Resting left edge of a settled slot; the resting right edge for <see cref="SettledSlotCount"/>.</summary>
@@ -324,8 +520,9 @@ internal sealed class DockStrip : Panel
         DockStripLayout.ComputeScales(count, CursorPosition, Phase, MaxScale, _scales);
         DockStripLayout.ComputePresenceOffsets(
             count, IconSize, _presence, _scales, IconGap, _offsets, _baseWidths, out double live);
-        PublishLiveWidth(live);
-        double extent = Math.Max(live, 0d);
+        double gapShift = InsertionGapShift;
+        PublishLiveWidth(live + gapShift);
+        double extent = Math.Max(live, 0d) + gapShift;
         return Vertical ? new Size(height, extent) : new Size(extent, height);
     }
 
@@ -345,7 +542,8 @@ internal sealed class DockStrip : Panel
             cell.SetMagnification(_scales[i]);
             double slotWidth = _baseWidths[i];
             double drawWidth = IconSize * _scales[i];
-            double along = _offsets[i] + ((slotWidth - drawWidth) / 2d);
+            double shift = GapShiftForCell(i);
+            double along = _offsets[i] + shift + ((slotWidth - drawWidth) / 2d);
             double draw = Math.Max(drawWidth, 0d);
             cell.Arrange(Vertical
                 ? new Rect(0d, along, height, draw)
@@ -419,7 +617,7 @@ internal sealed class DockStrip : Panel
 
         DockStripLayout.ComputePresenceOffsets(
             count, IconSize, _presence, _scales, IconGap, _offsets, _baseWidths, out double total);
-        return total;
+        return total + InsertionGapShift;
     }
 
     private void PublishLiveWidth(double width)

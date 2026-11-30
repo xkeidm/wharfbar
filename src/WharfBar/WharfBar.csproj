@@ -19,6 +19,11 @@
     <Product>WharfBar</Product>
     <Description>Windows üst bar + dock (Fluent)</Description>
     <ApplicationIcon>Assets\WharfBar.ico</ApplicationIcon>
+    <!-- Release download size: the self-contained payload carries a satellite resource assembly for
+         every culture the WindowsDesktop framework ships (13 x ~1.2 MB). WharfBar only speaks
+         English and Turkish, so keep those two and drop the rest (~15 MB unpacked, ~1.5 MB in the
+         installer). See docs/07-packaging-and-releases.md ("Download size"). -->
+    <SatelliteResourceLanguages>en;tr</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>

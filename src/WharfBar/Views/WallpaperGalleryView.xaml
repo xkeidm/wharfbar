@@ -116,7 +116,7 @@
                                HorizontalAlignment="Center"
                                FontSize="11"
                                Opacity="0.7"
-                               Text="Choose wallpaper" />
+                               Text="{x:Static res:Strings.WallpaperGallery_Choose}" />
                 </StackPanel>
                 <Image x:Name="PreviewBase" Stretch="UniformToFill" Visibility="Collapsed" />
                 <Image x:Name="PreviewTop" Stretch="UniformToFill" Opacity="0" Visibility="Collapsed" />

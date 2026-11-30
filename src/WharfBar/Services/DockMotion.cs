@@ -37,6 +37,15 @@ internal static class DockMotion
     public static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(DurationMs);
 
     /// <summary>
+    /// Insertion-gap open/move/close while a dock tile is dragged with the pointer. Short on
+    /// purpose: the neighbors must slide out of the way quickly enough that the gap reads as live
+    /// feedback, not as a delayed strip resize.
+    /// </summary>
+    public const int GapDurationMs = 120;
+
+    public static readonly TimeSpan GapDuration = TimeSpan.FromMilliseconds(GapDurationMs);
+
+    /// <summary>
     /// Icon scale at presence 0. The slot width uses the same 0–1 range, so the glyph
     /// shrinks with the gap it leaves and neighbours do not draw on top of each other.
     /// Rest is <see cref="RestScale"/>, which stays under the 1.15 magnification cap.
@@ -52,6 +61,10 @@ internal static class DockMotion
     /// <summary>Slot width, plate width, and the running capsule's length.</summary>
     public static DockMotionSpec Span(double from, double to) =>
         new(from, to, Duration, DockMotionEase.EaseInOut);
+
+    /// <summary>Insertion-gap presence (0 closed, 1 a full icon slot): quick and ease-out.</summary>
+    public static DockMotionSpec Gap(double from, double to) =>
+        new(from, to, GapDuration, DockMotionEase.EaseOut);
 
     /// <summary>Scale that tracks a 0–1 presence value. Never exceeds <see cref="RestScale"/>.</summary>
     public static double ScaleFor(double presence)

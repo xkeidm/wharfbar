@@ -32,12 +32,99 @@ public class TopBarStatusItemIdsTests
                 TopBarStatusItemIds.Volume,
                 TopBarStatusItemIds.Brightness,
                 TopBarStatusItemIds.Network,
+                TopBarStatusItemIds.WharfBeing,
                 TopBarStatusItemIds.Battery,
                 TopBarStatusItemIds.ControlCenter,
                 TopBarStatusItemIds.DateTime,
                 TopBarStatusItemIds.Notifications,
             ],
             TopBarStatusItemIds.DefaultOrder);
+    }
+
+    [Fact]
+    public void CatalogOrder_ContainsWharfBeing_RightAfterNetwork_BeforeBattery()
+    {
+        var catalog = TopBarStatusItemIds.CatalogOrder.ToList();
+        int network = catalog.IndexOf(TopBarStatusItemIds.Network);
+        Assert.True(network >= 0);
+        Assert.Equal(TopBarStatusItemIds.WharfBeing, catalog[network + 1]);
+        Assert.Equal(TopBarStatusItemIds.Battery, catalog[network + 2]);
+        Assert.Contains(TopBarStatusItemIds.WharfBeing, TopBarStatusItemIds.DefaultOrder);
+        Assert.True(TopBarStatusItemIds.IsKnown(TopBarStatusItemIds.WharfBeing));
+    }
+
+    [Fact]
+    public void EnsureWharfBeing_InsertsAfterNetwork()
+    {
+        var items = new List<string>
+        {
+            TopBarStatusItemIds.Network,
+            TopBarStatusItemIds.Battery,
+            TopBarStatusItemIds.DateTime,
+        };
+        TopBarStatusItemIds.EnsureWharfBeing(items);
+        Assert.Equal(
+            [
+                TopBarStatusItemIds.Network,
+                TopBarStatusItemIds.WharfBeing,
+                TopBarStatusItemIds.Battery,
+                TopBarStatusItemIds.DateTime,
+            ],
+            items);
+    }
+
+    [Fact]
+    public void EnsureWharfBeing_InsertsBeforeBattery_WhenNetworkIsHidden()
+    {
+        var items = new List<string>
+        {
+            TopBarStatusItemIds.DateTime,
+            TopBarStatusItemIds.Battery,
+        };
+        TopBarStatusItemIds.EnsureWharfBeing(items);
+        Assert.Equal(
+            [TopBarStatusItemIds.DateTime, TopBarStatusItemIds.WharfBeing, TopBarStatusItemIds.Battery],
+            items);
+    }
+
+    [Fact]
+    public void EnsureWharfBeing_Appends_WhenNeitherNeighborIsPresent()
+    {
+        var items = new List<string> { TopBarStatusItemIds.DateTime, TopBarStatusItemIds.Notifications };
+        TopBarStatusItemIds.EnsureWharfBeing(items);
+        Assert.Equal(
+            [TopBarStatusItemIds.DateTime, TopBarStatusItemIds.Notifications, TopBarStatusItemIds.WharfBeing],
+            items);
+    }
+
+    [Fact]
+    public void EnsureWharfBeing_NoOp_WhenAlreadyPresent()
+    {
+        var items = new List<string>
+        {
+            TopBarStatusItemIds.Network,
+            TopBarStatusItemIds.WharfBeing,
+            TopBarStatusItemIds.Battery,
+        };
+        TopBarStatusItemIds.EnsureWharfBeing(items);
+        Assert.Equal(
+            [TopBarStatusItemIds.Network, TopBarStatusItemIds.WharfBeing, TopBarStatusItemIds.Battery],
+            items);
+    }
+
+    [Fact]
+    public void InsertInCatalogOrder_ReenablesWharfBeingBetweenNetworkAndBattery()
+    {
+        var items = TopBarStatusItemIds.DefaultOrder
+            .Where(id => id != TopBarStatusItemIds.WharfBeing)
+            .ToList();
+
+        List<string> placed = TopBarStatusItemIds.InsertInCatalogOrder(items, TopBarStatusItemIds.WharfBeing);
+
+        int inserted = placed.IndexOf(TopBarStatusItemIds.WharfBeing);
+        Assert.Equal(TopBarStatusItemIds.Network, placed[inserted - 1]);
+        Assert.Equal(TopBarStatusItemIds.Battery, placed[inserted + 1]);
+        Assert.Equal(TopBarStatusItemIds.DefaultOrder, placed);
     }
 
     [Fact]

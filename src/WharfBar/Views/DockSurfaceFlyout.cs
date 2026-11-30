@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using WharfBar.Native;
 using WharfBar.Resources;
@@ -15,47 +14,77 @@ using WharfBar.Views.Controls;
 namespace WharfBar.Views;
 
 /// <summary>
-/// The dock's one flyout: a card per window of a running app (hover), or a folder stack
-/// (click). A card is the preview, the window title, and the click target: the preview is a
-/// static <c>PrintWindow</c> frame, because a DWM live thumbnail rejects both this layered
-/// popup and a child HWND as its destination. Minimized windows use the frame WharfBar saw when
-/// they minimized, then fall back to the app icon. Releases every capture when it closes.
+/// The dock's one flyout: the window card (hover or click-opened list) and the folder stack.
+/// <para>
+/// A running app shows an app header (icon + name). Two or more windows add a compact vertical
+/// list of titled rows — the user picks the window instead of the dock activating an arbitrary
+/// one; the list is built from the live window table every time the card opens, so a renamed or
+/// closed window never shows a stale title. Single-window apps keep just the header, which is
+/// still a click target. A single-window card opens on hover; a multi-window card opens on click
+/// and stays open (light dismiss) until a row is picked, Escape, or a click elsewhere.
+/// </para>
+/// <para>
+/// No screen previews: the old static <c>PrintWindow</c> frame per window is gone, so the card
+/// carries no capture work and no image cache. The minimize/restore snapshot cache stays where it
+/// belongs — the restore cue — and is not read here.
+/// </para>
 /// </summary>
 internal sealed class DockSurfaceFlyout : IDisposable
 {
-    private const int ColumnsPerRow = 4;
-    private const double CardWidthDip = 184d;
-    private const double CardOuterWidthDip = 192d;
-    private const double PreviewWidthDip = 176d;
-    private const double PreviewHeightDip = 99d;
+    private const double HeaderIconDip = 20d;
+    private const double RowIconDip = 18d;
+    private const double CardMaxWidthDip = 288d;
+    private const double TitleMaxWidthDip = 216d;
 
     private readonly Popup _popup;
     private readonly Border _card;
     private readonly StackPanel _body;
     private readonly Action<IntPtr> _activate;
-    private readonly List<PreviewSlot> _previews = [];
+    private readonly Func<RECT> _viewport;
     private readonly List<string> _folderStack = [];
     private readonly DispatcherTimer _closeTimer;
-    private CancellationTokenSource? _capture;
-    private int _captureGeneration;
     private bool _disposed;
+    private bool _wasOpen;
 
-    /// <summary>Raised when the popup closes.</summary>
-    internal event Action? Closed;
+    /// <summary>Raised when the popup closes; the argument says whether it was the sticky list.</summary>
+    internal event Action<bool>? Closed;
 
-    internal DockSurfaceFlyout(Popup popup, Border card, StackPanel body, Action<IntPtr> activate)
+    internal DockSurfaceFlyout(
+        Popup popup,
+        Border card,
+        StackPanel body,
+        Action<IntPtr> activate,
+        Func<RECT> viewport)
     {
         _popup = popup;
         _card = card;
         _body = body;
         _activate = activate;
+        _viewport = viewport;
+        _popup.Closed += OnPopupClosed;
         _closeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         _closeTimer.Tick += (_, _) => Close();
         _card.MouseEnter += (_, _) => CancelClose();
         _card.MouseLeave += (_, _) => ScheduleClose();
+
+        // Focus can move into the card (a row button), and then the dock window's key handler never
+        // sees the key: Escape closes the card from inside it too.
+        _card.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape)
+            {
+                return;
+            }
+
+            Close();
+            e.Handled = true;
+        };
     }
 
     internal bool IsOpen => _popup.IsOpen;
+
+    /// <summary>True while the click-opened list is showing: it must survive the pointer leaving.</summary>
+    internal bool IsSticky { get; private set; }
 
     internal DockItemCell? Anchor { get; private set; }
 
@@ -64,52 +93,72 @@ internal sealed class DockSurfaceFlyout : IDisposable
 
     internal bool ShowingFolder { get; private set; }
 
+    /// <summary>Hover card never auto-closes while the sticky list owns the card.</summary>
     internal void CancelClose() => _closeTimer.Stop();
 
     internal void ScheduleClose()
     {
+        if (IsSticky)
+        {
+            return;
+        }
+
         _closeTimer.Stop();
         _closeTimer.Start();
     }
 
+    /// <summary>
+    /// Shows the window card for <paramref name="model"/>. Hover cards close on their own timer;
+    /// <paramref name="sticky"/> is the click path and stays open until the user dismisses it.
+    /// </summary>
     internal void ShowWindows(
         DockItemCell anchor,
-        IReadOnlyList<AppWindowInfo> windows,
+        DockHoverCardModel model,
         ImageSource? appIcon,
-        Func<IntPtr, BitmapSource?>? cachedFrame = null)
+        bool sticky = false)
     {
         ArgumentNullException.ThrowIfNull(anchor);
-        ArgumentNullException.ThrowIfNull(windows);
-        ClosePreviews();
+        ArgumentNullException.ThrowIfNull(model);
+        ResetForNewContent(sticky);
+        CloseFolderState();
         _body.Children.Clear();
-        ShowingFolder = false;
         Anchor = anchor;
 
-        if (windows.Count == 0)
+        if (model.Rows.Count == 0 && !sticky)
         {
             Close();
             return;
         }
 
-        var wrap = new WrapPanel
+        if (model.ShowsWindowList)
         {
-            Orientation = Orientation.Horizontal,
-            MaxWidth = ColumnsPerRow * CardOuterWidthDip,
-        };
-        foreach (AppWindowInfo window in windows)
+            _body.Children.Add(BuildHeader(model.AppTitle, appIcon, click: null));
+            var list = new StackPanel { Margin = new Thickness(0, 2, 0, 0) };
+            foreach (DockHoverCardRow row in model.Rows)
+            {
+                list.Children.Add(BuildWindowRow(row, appIcon));
+            }
+
+            _body.Children.Add(list);
+        }
+        else
         {
-            wrap.Children.Add(BuildWindowCard(window, appIcon, cachedFrame));
+            IntPtr handle = model.SingleWindow;
+            _body.Children.Add(BuildHeader(
+                model.AppTitle,
+                appIcon,
+                handle == IntPtr.Zero ? null : () => ActivateAndClose(handle)));
         }
 
-        _body.Children.Add(wrap);
-        Open(anchor);
-        StartCapture(windows, anchor);
+        Open(anchor, sticky);
     }
 
+    /// <summary>Opens the folder stack in the same card. Folder browsing is not the sticky list.</summary>
     internal void ShowFolder(DockItemCell anchor, string directory)
     {
         ArgumentNullException.ThrowIfNull(anchor);
-        ClosePreviews();
+        ResetForNewContent(sticky: false);
+        _body.Children.Clear();
         ShowingFolder = true;
         Anchor = anchor;
         _folderStack.Clear();
@@ -120,20 +169,19 @@ internal sealed class DockSurfaceFlyout : IDisposable
         }
     }
 
+    /// <summary>Takes the card down. Idempotent, and safe while the popup is closing.</summary>
     internal void Close()
     {
         _closeTimer.Stop();
-        ClosePreviews();
-        _body.Children.Clear();
-        _folderStack.Clear();
-        bool wasOpen = _popup.IsOpen || Anchor is not null;
-        _popup.IsOpen = false;
-        ShowingFolder = false;
-        Anchor = null;
-        if (wasOpen)
+        if (_popup.IsOpen)
         {
-            Closed?.Invoke();
+            // The popup's own Closed event releases the state, including a light-dismiss close we
+            // did not ask for. A close that arrives after a newer open is ignored there.
+            _popup.IsOpen = false;
+            return;
         }
+
+        Cleanup();
     }
 
     public void Dispose()
@@ -144,10 +192,67 @@ internal sealed class DockSurfaceFlyout : IDisposable
         }
 
         _disposed = true;
+        _popup.Closed -= OnPopupClosed;
         Close();
         _closeTimer.Stop();
     }
 
+    private void OnPopupClosed(object? sender, EventArgs e)
+    {
+        // A stale close event for a popup that was already reopened for a newer card must not
+        // clear the content that replaced it.
+        if (_popup.IsOpen)
+        {
+            return;
+        }
+
+        Cleanup();
+    }
+
+    /// <summary>Releases the card's state and tells the dock the card closed (sticky or hover).</summary>
+    private void Cleanup()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _closeTimer.Stop();
+        bool wasOpen = _wasOpen;
+        _wasOpen = false;
+        bool wasSticky = IsSticky;
+        IsSticky = false;
+        _body.Children.Clear();
+        _folderStack.Clear();
+        ShowingFolder = false;
+        Anchor = null;
+        if (wasOpen)
+        {
+            Closed?.Invoke(wasSticky);
+        }
+    }
+
+    /// <summary>
+    /// A hover card that becomes the click-opened list (or the other way round) has to reopen:
+    /// WPF decides the popup's light-dismiss capture from <see cref="Popup.StaysOpen"/> when the
+    /// popup opens, not when the property changes. The close below clears the body, so it runs
+    /// before the new content is built.
+    /// </summary>
+    private void ResetForNewContent(bool sticky)
+    {
+        if (!_popup.IsOpen || IsSticky == sticky)
+        {
+            return;
+        }
+
+        _popup.IsOpen = false;
+    }
+
+    private void CloseFolderState()
+    {
+        _folderStack.Clear();
+        ShowingFolder = false;
+    }
 
     private bool ShowFolderPage()
     {
@@ -184,19 +289,22 @@ internal sealed class DockSurfaceFlyout : IDisposable
 
         if (page.Truncated)
         {
-            stack.Children.Add(Note($"First {DockFolderListing.MaxVisibleRows} items"));
+            stack.Children.Add(Note(string.Format(
+                System.Globalization.CultureInfo.CurrentUICulture,
+                Strings.Dock_FolderFirstItems,
+                DockFolderListing.MaxVisibleRows)));
         }
 
         if (page.Entries.Count == 0)
         {
-            stack.Children.Add(Note("Folder is empty"));
+            stack.Children.Add(Note(Strings.Dock_FolderEmpty));
         }
 
-        stack.Children.Add(MakeRow("Open in Explorer", () => DockShellOpen.TryOpen(directory)));
+        stack.Children.Add(MakeRow(Strings.Dock_OpenInExplorer, () => DockShellOpen.TryOpen(directory)));
         _body.Children.Add(stack);
         if (Anchor is not null)
         {
-            Open(Anchor);
+            Open(Anchor, sticky: false);
         }
 
         return true;
@@ -239,7 +347,7 @@ internal sealed class DockSurfaceFlyout : IDisposable
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(8, 4, 8, 4),
-            Cursor = System.Windows.Input.Cursors.Hand,
+            Cursor = Cursors.Hand,
             MaxWidth = 280,
         };
         button.SetResourceReference(Control.ForegroundProperty, "TextFillColorPrimaryBrush");
@@ -248,216 +356,208 @@ internal sealed class DockSurfaceFlyout : IDisposable
     }
 
     /// <summary>
-    /// One window: a preview frame with the title under it. The whole card is the click target
-    /// (a real button around a preview would fight the image for the hit test).
+    /// App icon + name. With a click target it becomes a button (the single-window card); without
+    /// one it is the plain header above the list.
     /// </summary>
-    private Border BuildWindowCard(
-        AppWindowInfo window,
-        ImageSource? appIcon,
-        Func<IntPtr, BitmapSource?>? cachedFrame)
+    private UIElement BuildHeader(string appTitle, ImageSource? appIcon, Action? click)
+    {
+        var stack = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        if (appIcon is not null)
+        {
+            stack.Children.Add(BuildIcon(appIcon, HeaderIconDip));
+        }
+
+        var label = new TextBlock
+        {
+            Text = appTitle,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center,
+            MaxWidth = TitleMaxWidthDip,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        stack.Children.Add(label);
+
+        if (click is null)
+        {
+            return new Border
+            {
+                Padding = new Thickness(6, 4, 8, 4),
+                Child = stack,
+            };
+        }
+
+        var button = new Button
+        {
+            Content = stack,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(6, 4, 8, 4),
+            Cursor = Cursors.Hand,
+            MaxWidth = CardMaxWidthDip,
+            ToolTip = appTitle,
+        };
+        button.SetResourceReference(Control.ForegroundProperty, "TextFillColorPrimaryBrush");
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    /// <summary>One window of the list: small app icon + the window title, trimmed with a full tooltip.</summary>
+    private Button BuildWindowRow(DockHoverCardRow row, ImageSource? appIcon)
+    {
+        var stack = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        if (appIcon is not null)
+        {
+            stack.Children.Add(BuildIcon(appIcon, RowIconDip));
+        }
+
+        var title = new TextBlock
+        {
+            Text = row.Title,
+            FontSize = 12,
+            VerticalAlignment = VerticalAlignment.Center,
+            MaxWidth = TitleMaxWidthDip,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        stack.Children.Add(title);
+
+        var button = new Button
+        {
+            Content = stack,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(6, 4, 8, 4),
+            Cursor = Cursors.Hand,
+            MaxWidth = CardMaxWidthDip,
+            ToolTip = row.Title,
+        };
+        button.SetResourceReference(Control.ForegroundProperty, "TextFillColorPrimaryBrush");
+        AutomationProperties.SetName(button, row.Title);
+
+        // The caption is trimmed; the balloon only carries the full title after a longer rest,
+        // so moving across the rows does not pop text over the list.
+        ToolTipService.SetInitialShowDelay(button, 600);
+
+        IntPtr handle = row.Handle;
+        button.Click += (_, _) => ActivateAndClose(handle);
+        return button;
+    }
+
+    private static Image BuildIcon(ImageSource icon, double sizeDip)
     {
         var image = new Image
         {
-            Width = PreviewWidthDip,
-            Height = PreviewHeightDip,
+            Width = sizeDip,
+            Height = sizeDip,
+            Source = icon,
             Stretch = Stretch.Uniform,
-            Source = appIcon,
-            Opacity = appIcon is null ? 0d : 0.45d,
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center,
         };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return image;
+    }
 
-        var preview = new Border
+    private void ActivateAndClose(IntPtr hwnd)
+    {
+        Close();
+        if (hwnd != IntPtr.Zero)
         {
-            Width = PreviewWidthDip,
-            Height = PreviewHeightDip,
-            CornerRadius = new CornerRadius(4),
-            ClipToBounds = true,
-            Child = image,
-        };
-        // Theme brush, not a white wash: the card is repainted after every light/dark or accent
-        // change and a hardcoded #1AFFFFFF is invisible on the light card.
-        preview.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
-
-        string title = string.IsNullOrWhiteSpace(window.Title) ? Strings.Dock_UntitledWindow : window.Title;
-        var caption = new TextBlock
-        {
-            Text = title,
-            FontSize = 12,
-            MaxWidth = PreviewWidthDip,
-            TextAlignment = TextAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 4, 0, 0),
-        };
-        caption.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
-
-        var stack = new StackPanel { Width = PreviewWidthDip };
-        stack.Children.Add(preview);
-        stack.Children.Add(caption);
-
-        var card = new Border
-        {
-            Width = CardWidthDip,
-            Padding = new Thickness(4),
-            Margin = new Thickness(4, 0, 4, 0),
-            CornerRadius = new CornerRadius(6),
-            Background = Brushes.Transparent,
-            Cursor = System.Windows.Input.Cursors.Hand,
-            Child = stack,
-            ToolTip = title,
-        };
-        AutomationProperties.SetName(card, title);
-
-        // The caption is trimmed; the balloon only carries the full title after a longer rest,
-        // so moving across the cards does not pop text over the previews.
-        ToolTipService.SetInitialShowDelay(card, 900);
-
-        IntPtr handle = window.Handle;
-        card.MouseEnter += (_, _) =>
-        {
-            CancelClose();
-            card.SetResourceReference(Border.BackgroundProperty, "ControlFillColorSecondaryBrush");
-        };
-        card.MouseLeave += (_, _) =>
-        {
-            card.ClearValue(Border.BackgroundProperty);
-            card.Background = Brushes.Transparent;
-        };
-        card.MouseLeftButtonUp += (_, e) =>
-        {
-            e.Handled = true;
-            _activate(handle);
-            Close();
-        };
-
-        // A minimized window's PrintWindow is the iconic stub, so a frame WharfBar captured
-        // when the window minimized is the only real picture available for it.
-        if (window.IsMinimized && cachedFrame?.Invoke(window.Handle) is { } shot)
-        {
-            image.Source = shot;
-            image.Opacity = 1d;
+            _activate(hwnd);
         }
-
-        _previews.Add(new PreviewSlot(window.Handle, image));
-        return card;
     }
 
     /// <summary>
-    /// Captures the live frames off the UI thread, one by one, and drops them into the cards.
-    /// A stale capture (the flyout closed or moved to another app) is ignored by generation.
+    /// Opens the popup at the dock's own anchor: above the bottom plate, beside the left-wall
+    /// plate, and clamped into the monitor so it can never be clipped by a screen edge.
     /// </summary>
-    private void StartCapture(IReadOnlyList<AppWindowInfo> windows, DockItemCell anchor)
+    private void Open(DockItemCell anchor, bool sticky)
     {
-        // Cancel-only, never Dispose: the previous worker may still be inside the last
-        // PrintWindow and reads its token afterwards.
-        _capture?.Cancel();
-        _capture = null;
-
-        var targets = new List<AppWindowInfo>(windows.Count);
-        foreach (AppWindowInfo window in windows)
-        {
-            if (!window.IsMinimized)
-            {
-                targets.Add(window);
-            }
-        }
-
-        if (targets.Count == 0)
-        {
-            return;
-        }
-
-        double scale = VisualTreeHelper.GetDpi(anchor).DpiScaleX;
-        int maxWidthPx = Math.Max(1, (int)Math.Round(PreviewWidthDip * scale));
-        int maxHeightPx = Math.Max(1, (int)Math.Round(PreviewHeightDip * scale));
-
-        var capture = new CancellationTokenSource();
-        _capture = capture;
-        int generation = ++_captureGeneration;
-        Dispatcher dispatcher = _card.Dispatcher;
-
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                foreach (AppWindowInfo window in targets)
-                {
-                    if (capture.IsCancellationRequested)
-                    {
-                        return;
-                    }
-
-                    BitmapSource? frame = DockWindowPreview.TryCapture(window.Handle);
-                    if (frame is null)
-                    {
-                        continue;
-                    }
-
-                    IntPtr handle = window.Handle;
-                    _ = dispatcher.BeginInvoke(() =>
-                    {
-                        if (_disposed
-                            || capture.IsCancellationRequested
-                            || generation != _captureGeneration
-                            || FindPreview(handle) is not { } slot)
-                        {
-                            return;
-                        }
-
-                        slot.Image.Source = DockWindowPreview.ScaleToFit(frame, maxWidthPx, maxHeightPx);
-                        slot.Image.Opacity = 1d;
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"WharfBar dock preview capture failed: {ex.Message}");
-            }
-        });
-    }
-
-    private PreviewSlot? FindPreview(IntPtr handle)
-    {
-        foreach (PreviewSlot slot in _previews)
-        {
-            if (slot.Handle == handle)
-            {
-                return slot;
-            }
-        }
-
-        return null;
-    }
-
-    private void ClosePreviews()
-    {
-        _captureGeneration++;
-        _capture?.Cancel();
-        _capture = null;
-        _previews.Clear();
-    }
-
-    private void Open(DockItemCell anchor)
-    {
+        IsSticky = sticky;
+        _popup.StaysOpen = !sticky;
         _popup.PlacementTarget = anchor;
         _popup.Placement = PlacementMode.Custom;
-        _popup.CustomPopupPlacementCallback = (tipSize, targetSize, _) =>
+        _popup.CustomPopupPlacementCallback = (popupSize, targetSize, _) =>
         {
             double scale = VisualTreeHelper.GetDpi(anchor).DpiScaleX;
+            double dpi = scale > 0 ? scale : 1d;
+
             (double x, double y) = DockTipPlacement.ForDock(
                 Vertical,
-                tipSize.Width,
-                tipSize.Height,
+                popupSize.Width,
+                popupSize.Height,
                 targetSize.Width,
                 targetSize.Height,
-                scale);
+                dpi,
+                DockTipPlacement.CardGapDip);
+
+            if (TryGetScreenBounds(anchor, out Point origin, out double devicePixelsPerUnit))
+            {
+                RECT view = _viewport();
+                (x, y) = DockTipPlacement.ClampWithin(
+                    x,
+                    y,
+                    popupSize.Width,
+                    popupSize.Height,
+                    origin.X,
+                    origin.Y,
+                    view.Left,
+                    view.Top,
+                    view.Right,
+                    view.Bottom,
+                    devicePixelsPerUnit);
+            }
+
             return
             [
                 new CustomPopupPlacement(new Point(x, y), PopupPrimaryAxis.Horizontal),
             ];
         };
+
         _popup.IsOpen = true;
+        _wasOpen = true;
         CancelClose();
     }
 
-    private sealed record PreviewSlot(IntPtr Handle, Image Image);
+    /// <summary>
+    /// The anchor's screen origin (device pixels) and how many device pixels one placement-callback
+    /// unit is. The conversion is derived from the target's own measured width, so it holds whether
+    /// the runtime hands the callback DIPs or device pixels.
+    /// </summary>
+    private static bool TryGetScreenBounds(DockItemCell anchor, out Point origin, out double devicePixelsPerUnit)
+    {
+        origin = default;
+        devicePixelsPerUnit = 1d;
+        if (PresentationSource.FromVisual(anchor) is null)
+        {
+            return false;
+        }
+
+        origin = anchor.PointToScreen(new Point(0, 0));
+        Point far = anchor.PointToScreen(new Point(anchor.ActualWidth, 0));
+        double deviceWidth = far.X - origin.X;
+        if (deviceWidth <= 0d || anchor.ActualWidth <= 0d)
+        {
+            double dpi = VisualTreeHelper.GetDpi(anchor).DpiScaleX;
+            devicePixelsPerUnit = dpi > 0 ? dpi : 1d;
+            return true;
+        }
+
+        devicePixelsPerUnit = DockTipPlacement.DevicePixelsPerUnit(deviceWidth, anchor.ActualWidth);
+        return true;
+    }
 }

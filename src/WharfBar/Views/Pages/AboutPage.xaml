@@ -83,7 +83,7 @@
 
                     <TextBlock Grid.Column="1" Text="{x:Static res:Strings.About_Platform}" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
                     
-                    <TextBlock x:Name="PlatformText" Grid.Column="2" Text=".NET 8 — Windows"
+                    <TextBlock x:Name="PlatformText" Grid.Column="2"
                                FontSize="13"
                                HorizontalAlignment="Right" VerticalAlignment="Center"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

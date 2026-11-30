@@ -8,6 +8,112 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## [Unreleased]
 
+### Added
+
+- **WharfBeing is now part of the WharfBar project.** The user's digital-wellbeing tracker is
+  vendored as `src/WharfBeing/` (its own `WharfBeing.exe`, built by `WharfBar.sln`, its Turkish UI
+  and SQLite database unchanged) and ships in both release assets at `WharfBeing\WharfBeing.exe`
+  next to `WharfBar.exe`; `run.bat` stages it the same way for the dev run. WharfBar starts it once
+  at shell startup **minimized** (`topBar.wharfBeingAutoStart`, default on) so the tracker keeps
+  recording without a window popping over the desktop, and deliberately leaves it running when the
+  shell exits. "Open WharfBeing" raises a running tracker's window (or starts it). Its 8th island
+  hub tab — **Denge / Wellbeing** (`island.wharfBeingTab`, default on) — shows the small details
+  right in the island: today's total screen time, goal progress, focus minutes, limit hits and the
+  top 3 apps, with Open/Refresh actions; no data shows a gentle empty state, stale data dims, and a
+  saved tab whose flag is off falls back to Clipboard. Settings → Island has the tab toggle and
+  Settings → Top bar the exe path + start-with-WharfBar toggle.
+- **WharfBeing lives in the top bar.** The tracker publishes a small documented
+  `%LOCALAPPDATA%\WharfBeing\summary.json` (today's tracked time,
+  goal, focus minutes, limit hits, top apps; atomic write, schema v1) and WharfBar shows a
+  `WharfBeing` status item with today's screen time. Clicking it opens a flyout with the total, the
+  goal progress bar, focus/limit numbers, the top 3 apps, a status line and "Open WharfBeing" /
+  "Refresh". The item hides itself when there is no valid summary (WharfBeing never ran) and dims
+  when the data is older than 3 minutes; the exe path comes from the co-located `WharfBeing\`
+  folder, Settings → Top bar, the path of a running WharfBeing copy, or the standard install
+  locations. WharfBeing's UI is not embedded and no plugin assembly is loaded (ADR-017 is
+  unchanged). The tracker also no longer counts WharfBar's own shell windows (top bar, dock,
+  island, settings) as application time.
+- **Tray icons can be reordered by dragging them among themselves on the top bar.** The order is
+  merged against the live tray on every publish (saved keys first, unknown keys appended in tray
+  order, icons parked in the overflow pill excluded) and persisted to the soft `topBar.trayOrder`
+  list; the existing drag into/out of the overflow pill still works.
+- **Bounded event-driven tray refresh.** A network/VPN address change, a session unlock/logon, a
+  power resume or a pointer-enter on a mirrored icon now queues one gated state-blip refresh, so an
+  icon whose tooltip did not change (the VPN "still connected" report) updates during a normal
+  session instead of waiting for the rare idle upkeep. Coalesced and rate-limited (60 s
+  user-initiated / 5 min background, 10 s startup quiet period); a click and a theme change still
+  never spend a blip.
+- **Quick Settings hardware capability gating.** `SystemCapabilitiesService` (wlanapi interface
+  enumeration, WinRT radios, `GetSystemPowerStatus`, active display-path count) plus the pure
+  `QuickSettingsCapabilityFilter` hide Wi-Fi/Bluetooth/projection/battery tiles, the matching pages
+  and the battery status item on machines that do not have that hardware. The saved
+  `topBar.statusItems` is not rewritten; the probe is fail-open and a radio that is only switched
+  off keeps its tile.
+- **Dock: titled window list for multi-window apps.** Clicking a dock tile with two or more windows
+  opens a sticky list of proper window titles (app icon + title, up to 8, open windows first) and a
+  click activates exactly that window; a single-window tile keeps the taskbar-style toggle.
+
+### Changed
+
+- **The shell's own download is ~34 % smaller — the shipped payload is bigger because the tracker is
+  now bundled.** WharfBar alone no longer carries the 12 unused WindowsDesktop satellite resource
+  sets (`SatelliteResourceLanguages=en;tr`), the bundled wallpapers ship as 4:4:4 JPEGs at `-q:v 3`
+  (native 2752×1536, PSNR 38–44 dB against the previous q100 exports — no visible difference;
+  33 MB → 6.4 MB) and the installer compresses with `lzma2/ultra64`: the setup drops from 84.9 MiB
+  to 55.9 MiB and the portable zip from 106.5 MiB to 73.0 MiB. With the vendored WharfBeing tracker
+  in the same payload (each self-contained single-file exe carries its own .NET/WPF runtime) the
+  assets are **134.1 MiB setup / 171.4 MiB portable**; the alternatives are documented in
+  [`docs/07-packaging-and-releases.md`](docs/07-packaging-and-releases.md#download-size).
+  `build-release.ps1` now warns above 10 MB of wallpapers, publishes the tracker into
+  `WharfBeing\`, fails clearly when it is missing, and normalizes a relative `-OutputRoot` so the
+  setup exe no longer lands under `installer\artifacts\…`.
+- **The dock hover card no longer shows screen previews.** It shows the app icon and name, and a
+  compact titled list for 2+ windows, as requested; the `PrintWindow` capture path is gone.
+  Reordering a dock tile is pointer-tracked (drag ghost + animated insertion gap) instead of OLE,
+  which makes the drag smooth and keeps the composer poll from rebuilding the strip mid-drag.
+- **Restoring a minimized window honors the saved maximize state** (dock click, window list, restore
+  cue, Show Desktop): a maximized window that was minimized comes back maximized instead of dropping
+  to its floating size.
+- **A restricted (low-integrity) launch now refuses to start** with an explanation instead of
+  offering "continue anyway": that half-shell (Windows taskbar still visible under the dock,
+  maximized windows over the top bar) looked like a desktop-layout bug and is exactly what an
+  in-repo `bin\Debug\WharfBar.exe` / sandboxed launch produces.
+
+### Fixed
+
+- **The top bar keeps its colour palette when the wallpaper cannot be read.** A `transparent` bar
+  derives its `Bar.*` text/plate brushes from the wallpaper strip; when the desktop wallpaper path
+  pointed at a missing file (a deleted QA image), luma sampling failed and **no** palette was
+  applied, so the logo `Path` had no fill (invisible) and the island pill's glyph + "Pano" caption
+  fell back to the `TextBlock` default **black** on the dark bar ("sol ikon ve pano siyah yazıyor",
+  2026-11-27). The theme palette is now painted on the first wallpaper-driven pass and whenever a
+  sample comes back empty (`TopBarContrastPolicy.ToneFor(null)` → `FollowTheme`), and a failed
+  sample clears the per-path luma memo so an older wallpaper's tone is never reused.
+- **Settings is fully Turkish again.** The Island settings page, the island hub flyout, the
+  wallpaper gallery and several service error strings had hardcoded English copy; everything is now
+  in `Strings.resx` + `Strings.tr.resx` (new keys and matching `Strings.Designer.cs` accessors), as
+  is the dock folder-stack flyout.
+- **Tray right-click menus always open at the mirrored icon.** The re-anchor watcher is armed
+  before the Menu key is sent, a newer click supersedes an older discovery instead of being
+  dropped, and the watch keeps discovering after its first move for late/asynchronously positioned
+  owner flyouts (the intermittent "sometimes it opens at the bottom edge").
+- **A mirrored tray icon no longer keeps an old image** after a connection-state change: a
+  visible tray recaptures pixels for existing keys too, and the event-driven refresh covers a
+  pixel-only change with an unchanged tooltip.
+- **The event-driven tray refresh could be dropped for the whole session.** The fullscreen
+  exclusion read the foreground **desktop** (`Progman`) as a fullscreen app — it covers its monitor
+  by construction and is the foreground window whenever no app has focus, which is the state right
+  after a tray menu closes — so a queued `network-change` refresh logged
+  `state-blip skipped: fullscreen foreground on primary (class='Progman' …)` on every poll, aged out
+  and left the old pixels on the bar (2026-11-27 field report: Tailscale disconnected, the mirrored
+  icon kept saying "Connected"). `TrayFullscreenBlockPolicy` now excludes the shell desktop
+  (`GetShellWindow`, `Progman`, `WorkerW`); only a real application covering the primary monitor
+  still defers the read. A pointed-at icon also no longer loses its refresh: a hover inside the 60 s
+  cooldown used to be discarded, it now waits for the cooldown (the intent window outlives it by a
+  poll, so the request can always be honored).
+- **Dock window titles are live**: the card is rebuilt from the current window table each time it
+  opens, so a renamed window shows its new title.
+
 ## [1.0.0-beta.8] — 2026-11-26
 
 ### Changed

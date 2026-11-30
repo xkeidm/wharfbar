@@ -225,4 +225,143 @@ public class TrayStateBlipGateTests
         Assert.True(TrayStateBlipGate.MaxBlockedBootstrapWait <= TimeSpan.FromMinutes(1));
         Assert.True(TrayStateBlipGate.MaxBlockedBootstrapWait >= TimeSpan.FromSeconds(10));
     }
+
+    // --- Event-driven refresh policy (stale tray pixels: the VPN "still connected" report) ---
+
+    [Fact]
+    public void UserRefresh_IsAllowedOnlyAfterItsCooldown()
+    {
+        Assert.Equal(
+            TrayStateBlipReason.UserRefresh,
+            TrayStateBlipGate.Decide(true, 1, false,
+                TrayStateBlipGate.UserRefreshCooldown, Active,
+                requestedRefresh: TrayStateBlipReason.UserRefresh));
+
+        Assert.Equal(
+            TrayStateBlipReason.None,
+            TrayStateBlipGate.Decide(true, 1, false,
+                TrayStateBlipGate.UserRefreshCooldown - TimeSpan.FromSeconds(1), Active,
+                requestedRefresh: TrayStateBlipReason.UserRefresh));
+    }
+
+    [Fact]
+    public void BackgroundRefresh_NeedsFiveMinutesSinceTheLastBlip()
+    {
+        Assert.Equal(
+            TrayStateBlipReason.BackgroundRefresh,
+            TrayStateBlipGate.Decide(true, 1, false,
+                TrayStateBlipGate.BackgroundRefreshCooldown, Active,
+                requestedRefresh: TrayStateBlipReason.BackgroundRefresh));
+
+        Assert.Equal(
+            TrayStateBlipReason.None,
+            TrayStateBlipGate.Decide(true, 1, false,
+                TrayStateBlipGate.BackgroundRefreshCooldown - TimeSpan.FromSeconds(1), Active,
+                requestedRefresh: TrayStateBlipReason.BackgroundRefresh));
+    }
+
+    [Fact]
+    public void BackgroundRefresh_IsMuchLessFrequentThanAUserRefresh()
+    {
+        // Background sources (network/VPN, session, power) must never flap the work area on a
+        // schedule: at least 5 minutes between two of them, and a user refresh at least a minute.
+        Assert.True(TrayStateBlipGate.BackgroundRefreshCooldown >= TimeSpan.FromMinutes(5));
+        Assert.True(TrayStateBlipGate.UserRefreshCooldown >= TimeSpan.FromSeconds(60));
+        Assert.True(TrayStateBlipGate.UserRefreshCooldown < TrayStateBlipGate.BackgroundRefreshCooldown);
+    }
+
+    [Fact]
+    public void EventRefresh_DoesNotReplaceTheBootstrapOfAnEmptyMirror()
+    {
+        // A request arriving while the bar is still blank must not spend the bounded bootstrap
+        // budget differently: the bootstrap/retry rules stay the only path to fill it.
+        Assert.Equal(
+            TrayStateBlipReason.Bootstrap,
+            TrayStateBlipGate.Decide(false, 0, false, TimeSpan.Zero, Active,
+                requestedRefresh: TrayStateBlipReason.BackgroundRefresh));
+
+        Assert.Equal(
+            TrayStateBlipReason.None,
+            TrayStateBlipGate.Decide(false, TrayStateBlipGate.MaxBootstrapAttempts, false,
+                TimeSpan.Zero, Active, requestedRefresh: TrayStateBlipReason.UserRefresh));
+    }
+
+    [Fact]
+    public void EventRefresh_HasItsOwnWindowCheckPolicy()
+    {
+        // The event path is bounded by its cooldown instead of the maximized/affected-window
+        // deferral — deferring behind the common maximized desktop would reintroduce the stale
+        // icon bug. The fullscreen exclusion is applied by the caller to every blip.
+        Assert.True(TrayStateBlipGate.IsEventRefresh(TrayStateBlipReason.UserRefresh));
+        Assert.True(TrayStateBlipGate.IsEventRefresh(TrayStateBlipReason.BackgroundRefresh));
+        Assert.False(TrayStateBlipGate.IsEventRefresh(TrayStateBlipReason.Bootstrap));
+        Assert.False(TrayStateBlipGate.IsEventRefresh(TrayStateBlipReason.Maintenance));
+        Assert.False(TrayStateBlipGate.IsEventRefresh(TrayStateBlipReason.None));
+
+        Assert.False(TrayStateBlipGate.ChecksAllAffectedWindows(TrayStateBlipReason.UserRefresh));
+        Assert.False(TrayStateBlipGate.ChecksAllAffectedWindows(TrayStateBlipReason.BackgroundRefresh));
+    }
+
+    [Fact]
+    public void NoRequest_KeepsTheOldMaintenanceBehaviour()
+    {
+        // The event path is additive: without a request the previous idle-upkeep rules apply.
+        Assert.Equal(
+            TrayStateBlipReason.Maintenance,
+            TrayStateBlipGate.Decide(true, 1, false,
+                TrayStateBlipGate.MaintenanceInterval, Away,
+                requestedRefresh: TrayStateBlipReason.None));
+        Assert.Equal(
+            TrayStateBlipReason.None,
+            TrayStateBlipGate.Decide(true, 1, false,
+                TrayStateBlipGate.MaintenanceInterval, Active,
+                requestedRefresh: TrayStateBlipReason.None));
+    }
+
+    [Fact]
+    public void QueuedRefreshRequests_ExpirePerKind()
+    {
+        // A hover must not jump the desktop minutes later; a background request waiting behind a
+        // blocker is also dropped rather than replayed against a much newer state.
+        Assert.False(TrayStateBlipGate.IsRefreshRequestStale(
+            userInitiated: true, TrayStateBlipGate.UserRefreshMaxAge - TimeSpan.FromSeconds(1)));
+        Assert.True(TrayStateBlipGate.IsRefreshRequestStale(
+            userInitiated: true, TrayStateBlipGate.UserRefreshMaxAge));
+
+        Assert.False(TrayStateBlipGate.IsRefreshRequestStale(
+            userInitiated: false, TrayStateBlipGate.BackgroundRefreshMaxAge - TimeSpan.FromSeconds(1)));
+        Assert.True(TrayStateBlipGate.IsRefreshRequestStale(
+            userInitiated: false, TrayStateBlipGate.BackgroundRefreshMaxAge));
+
+        Assert.True(TrayStateBlipGate.RefreshRequestMaxAge(userInitiated: true) <= TimeSpan.FromMinutes(2));
+        Assert.True(TrayStateBlipGate.RefreshRequestMaxAge(userInitiated: true)
+            < TrayStateBlipGate.RefreshRequestMaxAge(userInitiated: false));
+    }
+
+    [Fact]
+    public void UserRefreshQueuedInsideTheCooldown_OutlivesTheCooldown()
+    {
+        // A hover can land a poll after the previous blip — the normal case right after a VPN
+        // toggle, when the user just looked at the mirrored icon. It is honored when the cooldown
+        // ends, so its intent window must not close before that (it used to be as long as the
+        // cooldown itself, and the poll that became eligible found the request already stale).
+        Assert.True(TrayStateBlipGate.UserRefreshMaxAge > TrayStateBlipGate.UserRefreshCooldown);
+
+        TimeSpan ageWhenTheCooldownEnds = TrayStateBlipGate.UserRefreshCooldown;
+        Assert.False(TrayStateBlipGate.IsRefreshRequestStale(
+            userInitiated: true, ageWhenTheCooldownEnds));
+
+        // Still bounded: the desktop cannot jump long after the pointer left the icon.
+        Assert.True(TrayStateBlipGate.UserRefreshMaxAge - TrayStateBlipGate.UserRefreshCooldown
+            <= TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public void StartupQuietPeriod_SuppressesEarlyEventRefreshes()
+    {
+        // The startup placement/bootstrap already re-flows the work area; an event refresh racing
+        // it would flip the desktop again before it settles.
+        Assert.True(TrayStateBlipGate.StartupQuietPeriod >= TimeSpan.FromSeconds(5));
+        Assert.True(TrayStateBlipGate.StartupQuietPeriod <= TimeSpan.FromSeconds(30));
+    }
 }

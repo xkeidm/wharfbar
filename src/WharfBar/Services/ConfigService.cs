@@ -372,7 +372,8 @@ internal sealed class ConfigService
         config.TopBar.TintOpacity = TopBarBackgroundModes.ClampOpacity(config.TopBar.TintOpacity);
         config.TopBar.StatusItems = TopBarStatusItemIds.Normalize(config.TopBar.StatusItems);
         // Each item is gated by its own introduction version: if the user hid it (hide must stick)
-        // it is not added again on upgrade. controlCenter arrived with v1, brightness with v2, media with v4, trayMirror with v5.
+        // it is not added again on upgrade. controlCenter arrived with v1, brightness with v2, media with v4,
+        // trayMirror with v5, wharfBeing with v7.
         if (config.TopBar.StatusCatalogVersion < 1)
         {
             TopBarStatusItemIds.EnsureControlCenter(config.TopBar.StatusItems);
@@ -402,9 +403,24 @@ internal sealed class ConfigService
             config.TopBar.StatusItems = TopBarStatusItemIds.DefaultOrder.ToList();
         }
 
+        if (config.TopBar.StatusCatalogVersion < 7)
+        {
+            // 2026-11-26 (catalog v7): the WharfBeing screen-time indicator joins the strip after
+            // network. A list that already contains it (or was saved with v7) is untouched, so a
+            // user who hid it keeps it hidden.
+            TopBarStatusItemIds.EnsureWharfBeing(config.TopBar.StatusItems);
+        }
+
         config.TopBar.StatusCatalogVersion = TopBarConfig.CurrentStatusCatalogVersion;
+        // Soft fields (no schemaVersion bump): the launch path override is trimmed, and the
+        // auto-start flag is a plain bool whose model default is on, so a config written before the
+        // field existed loads as "start with the shell" instead of silently switching it off.
+        config.TopBar.WharfBeingPath = (config.TopBar.WharfBeingPath ?? string.Empty).Trim();
         config.TopBar.TrayOverflowIcons =
             TrayOverflowMembership.Normalize(config.TopBar.TrayOverflowIcons).ToList();
+        // Saved strip order for the mirrored tray icons: empty/duplicate keys dropped (soft field,
+        // no schemaVersion bump). The merge against the live tray keys happens on every publish.
+        config.TopBar.TrayOrder = TrayMirrorOrder.NormalizeKeys(config.TopBar.TrayOrder).ToList();
 
         // Soft migrations: oversized early defaults (48/72) and the previous 28 DIP default → 24.
         // Other values inside Min–Max are preserved.

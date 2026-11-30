@@ -10,6 +10,8 @@ internal static class DisplayTopology
     internal const uint SDC_TOPOLOGY_EXTERNAL = 0x8;
     internal const uint SDC_APPLY = 0x80;
     internal const uint SDC_ALLOW_CHANGES = 0x400;
+    /// <summary>winuser.h: only the active paths (the display targets that are actually used).</summary>
+    internal const uint QDC_ONLY_ACTIVE_PATHS = 0x2;
     /// <summary>
     /// winuser.h: 0x4. 0x2 is <c>QDC_ONLY_ACTIVE_PATHS</c>; that flag plus a topology
     /// pointer returns ERROR_INVALID_PARAMETER.
@@ -53,6 +55,41 @@ internal static class DisplayTopology
     {
         int status = QueryCurrentTopology(out topologyId);
         return status == ERROR_SUCCESS && topologyId is 1 or 2 or 4 or 8;
+    }
+
+    /// <summary>
+    /// Active display targets (paths) from <c>QueryDisplayConfig</c>. 0 when the display database
+    /// cannot be read (some hybrid-GPU configurations return 87); callers fall back to
+    /// <see cref="ReadMonitorMetrics"/>.
+    /// </summary>
+    internal static int QueryActivePathCount()
+    {
+        if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out uint pathCount, out uint modeCount) != ERROR_SUCCESS
+            || pathCount == 0
+            || modeCount == 0)
+        {
+            return 0;
+        }
+
+        IntPtr paths = Marshal.AllocHGlobal(PathInfoBytes * (int)pathCount);
+        IntPtr modes = Marshal.AllocHGlobal(ModeInfoBytes * (int)modeCount);
+        try
+        {
+            uint topologyId = 0;
+            int status = QueryDisplayConfig(
+                QDC_ONLY_ACTIVE_PATHS,
+                ref pathCount,
+                paths,
+                ref modeCount,
+                modes,
+                ref topologyId);
+            return status == ERROR_SUCCESS ? (int)pathCount : 0;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(paths);
+            Marshal.FreeHGlobal(modes);
+        }
     }
 
     private const int SM_CXSCREEN = 0;

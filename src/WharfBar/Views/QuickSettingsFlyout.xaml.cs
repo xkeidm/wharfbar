@@ -153,6 +153,15 @@ public partial class QuickSettingsFlyout : UserControl
 
     internal void ShowPage(QuickSettingsPage page)
     {
+        // Hardware gating: a page whose hardware is absent is not reachable (e.g. the Wi-Fi page
+        // on a desktop with no WLAN interface). The tile is already hidden; this closes the
+        // remaining programmatic paths (chevrons, top-bar network click).
+        if (_quick is not null
+            && !QuickSettingsCapabilityFilter.IsPageSupported(page, _quick.Capabilities))
+        {
+            page = QuickSettingsPage.Main;
+        }
+
         QuickSettingsPage from = _page;
         QuickSettingsPageShift shift = QuickSettingsPageMotion.Shift(from, page, _flyoutOpen);
         StopPageMotion();
@@ -859,6 +868,16 @@ public partial class QuickSettingsFlyout : UserControl
             return;
         }
 
+        SystemCapabilities capabilities = _quick.Capabilities;
+
+        // The hardware answer changed while a page that is no longer supported was open
+        // (a display unplugged on the Project page): fall back to the main page.
+        if (!QuickSettingsCapabilityFilter.IsPageSupported(_page, capabilities))
+        {
+            ShowPage(QuickSettingsPage.Main);
+            return;
+        }
+
         IReadOnlyList<QuickTileState> tiles = _quick.Tiles;
 
         if (tiles.Count != _tiles.Count || tiles.Any(t => !_tiles.ContainsKey(t.Id)))
@@ -871,6 +890,9 @@ public partial class QuickSettingsFlyout : UserControl
                 _tiles[tile.Id] = ui;
                 TilesGrid.Children.Add(ui.Cell);
             }
+
+            // The catalog shrinks when hardware is absent: keep the grid three wide without empty rows.
+            TilesGrid.Rows = Math.Max(1, (tiles.Count + TilesGrid.Columns - 1) / TilesGrid.Columns);
         }
         else
         {
@@ -879,6 +901,9 @@ public partial class QuickSettingsFlyout : UserControl
                 UpdateTile(_tiles[tile.Id], tile);
             }
         }
+
+        // The network page's Wi-Fi deep link is meaningless without a WLAN interface.
+        WifiSettingsButton.Visibility = capabilities.HasWifi ? Visibility.Visible : Visibility.Collapsed;
 
         NetworkDetails net = _quick.Network;
         NetworkTitleText.Text = net.Title;
@@ -1163,6 +1188,12 @@ public partial class QuickSettingsFlyout : UserControl
     private void OnOpenEthernetSettingsClick(object sender, RoutedEventArgs e) =>
         QuickSettingsService.OpenSettingsUri("ms-settings:network-ethernet");
 
+    /// <summary>Display name for a network row: the hidden-network sentinel is localized, an SSID is not.</summary>
+    private static string DisplayNetworkName(string ssid) =>
+        string.Equals(ssid, WifiService.HiddenSsidLabel, StringComparison.Ordinal)
+            ? Strings.Qs_HiddenNetwork
+            : ssid;
+
     private void RefreshWifiPage()
     {
         if (_wifi is null || _page != QuickSettingsPage.Wifi)
@@ -1238,7 +1269,7 @@ public partial class QuickSettingsFlyout : UserControl
         var lockIcon = network.IsSecured ? "\uE72E" : "\uE730";
         var name = new TextBlock
         {
-            Text = network.Ssid,
+            Text = DisplayNetworkName(network.Ssid),
             FontSize = 13,
             FontWeight = network.IsConnected ? FontWeights.SemiBold : FontWeights.Normal,
             VerticalAlignment = VerticalAlignment.Center,

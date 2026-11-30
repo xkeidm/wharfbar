@@ -25,12 +25,76 @@ requires.
 app only touches per-user shell state (`%APPDATA%\WharfBar`, the Startup shortcut, HKCU), so the
 installer never asks for elevation.
 
+## Download size
+
+Both assets are dominated by the self-contained .NET 8 + WPF payload, so their size is a packaging
+budget, not a code metric. Measured on Windows x64 with Inno Setup 6.7 (LZMA2), on the
+`1.0.0-beta.8` tree:
+
+| Variant (MiB, Windows x64, Inno LZMA2) | Setup exe | Portable zip |
+|---------|-----------|--------------|
+| As published before the size pass (`1.0.0-beta.8`) | 84.9 | 106.5 |
+| Shell only, current settings (`SatelliteResourceLanguages`, re-encoded wallpapers) | 55.9 | 73.0 |
+| **With the vendored WharfBeing tracker (current)** | **134.1** | **171.4** |
+| An empty WPF app, same publish flags | 49.5 | — |
+
+The empty-app row is the floor: ~49 MB is the .NET 8 + WPF runtime itself, and only ~6 MB separates
+WharfBar from it. The payload is a 172 MB single-file `WharfBar.exe` — of which ~140 MB is the
+.NET/WPF runtime, 23.7 MB the Windows SDK projection (`Microsoft.Windows.SDK.NET.dll`, for the WinRT
+Bluetooth/camera/power calls), 6.3 MB `Wpf.Ui` and ~1.4 MB WharfBar — plus the 6.4 MB `Wallpapers\`
+folder, which is near-incompressible.
+
+What keeps it at ~56 MB:
+
+- **Wallpapers are stored, not compressed.** JPEG data does not shrink under LZMA, so
+  `src/WharfBar/Wallpapers/` has a ~7 MB budget and `build-release.ps1` warns above 10 MB. Encoding
+  policy: [`src/WharfBar/Wallpapers/README.md`](../src/WharfBar/Wallpapers/README.md).
+- **`SatelliteResourceLanguages=en;tr`** ([`WharfBar.csproj`](../src/WharfBar/WharfBar.csproj)):
+  otherwise the payload carries 13 WindowsDesktop satellite resource sets (~15 MB unpacked) for
+  languages WharfBar does not speak. Turkish keeps its `WharfBar.resources.dll` sibling.
+- **`Compression=lzma2/ultra64`** in [`WharfBar.iss`](../installer/WharfBar.iss): ~0.8 MB better than
+  `lzma2/max` on this payload; the 64 MB dictionary costs more installer RAM while it decompresses.
+
+Deliberately not done: `PublishTrimmed` and NativeAOT (both unsupported with WPF),
+`EnableCompressionInSingleFile` (the setup grows to ~74 MB — Inno cannot recompress the deflated
+bundle, so it only helps the installed footprint), and a framework-dependent build (~15 MB, but it
+needs the .NET 8 Desktop Runtime, which is exactly what extract-and-run avoids).
+
+**A second app in the same payload is expensive.** Each self-contained single-file exe carries its
+own ~171 MB runtime, so adding the vendored `WharfBeing\WharfBeing.exe` took the setup from 55.9 MiB
+to 134.1 MiB (portable zip 73.0 → 171.4 MiB). If that download size matters, publish the second app
+against a shared runtime folder (one runtime copy, two apphosts — requires dropping
+`PublishSingleFile` for both, which then changes the portable layout) or ship it as its own
+download. The current decision keeps the one-file extract-and-run promise for both.
+
+## Vendored WharfBeing app
+
+`src/WharfBeing/` is the user's digital-wellbeing tracker, vendored into this repo and built from
+`WharfBar.sln`. Both assets carry it as `WharfBeing\WharfBeing.exe` (self-contained single file,
+same tag `Version`/`InformationalVersion` as WharfBar); `run.bat` stages the Debug build at
+`%LOCALAPPDATA%\WharfBar\run\WharfBeing\WharfBeing.exe`. The shell resolves that co-located path for
+the top-bar screen-time indicator, its flyout and the island `Denge` tab, and starts the tracker at
+boot (minimized) when `topBar.wharfBeingAutoStart` is on. Its UI, its data
+(`%LOCALAPPDATA%\WharfBeing`) and its Turkish copy are its own — see
+[`src/WharfBeing/README.md`](../src/WharfBeing/README.md).
+
+**Upgrade/uninstall while the tracker is running:** WharfBeing has no quit channel (its
+single-instance message only restores its window), and the shell auto-starts it, so Setup/uninstall
+can find the exe locked. Inno is configured with `CloseApplications=no` / `RestartApplications=no`
+(WharfBar manages its own shutdown through `--quit`), so the practical order is: quit WharfBeing from
+its tray menu first, then install/upgrade/uninstall; a reboot completes a pending replacement. A
+future pass can add a `--quit` channel to WharfBeing and let the installer call it, mirroring
+WharfBar's. Uninstall also does not remove the tracker's own `HKCU\...\Run\WharfBeing` autostart
+value (only WharfBar's Startup shortcut is removed) — remove it from the tracker's Settings or
+Task Manager → Startup apps.
+
 ## Install model
+
 
 | Item | Location / behaviour |
 |------|----------------------|
 | Program files | `%LOCALAPPDATA%\Programs\WharfBar` (default; `PrivilegesRequired=lowest`, no UAC) |
-| Installed files | `WharfBar.exe`, `Wallpapers\`, `LICENSE`, `unins000.exe` / `unins000.dat` |
+| Installed files | `WharfBar.exe`, `Wallpapers\`, `WharfBeing\WharfBeing.exe` (self-contained single file) + its folder, `LICENSE`, `unins000.exe` / `unins000.dat` |
 | Start-menu entry | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\WharfBar` (app + uninstaller) |
 | Desktop shortcut | Optional task, **unchecked** by default |
 | Settings | `%APPDATA%\WharfBar\config.json` — **not** the install dir; survives upgrades and uninstall |

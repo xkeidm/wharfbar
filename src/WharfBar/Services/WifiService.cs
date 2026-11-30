@@ -3,6 +3,7 @@ using System.Security;
 using System.Text;
 using System.Windows.Threading;
 using WharfBar.Native;
+using WharfBar.Resources;
 
 namespace WharfBar.Services;
 
@@ -71,6 +72,7 @@ internal sealed class WifiService : IDisposable
     internal const uint AuthWpa3Sae = 9;
     internal const uint AuthOwe = 10;
     internal const uint AuthWpa3Ent = 11;
+    /// <summary>Sentinel for an empty SSID (hidden network). Never matched against user text; the UI localizes it.</summary>
     internal const string HiddenSsidLabel = "(Hidden network)";
 
     /// <summary>Networks filtered out before a connect attempt. A missing password is not one of them.</summary>
@@ -78,17 +80,17 @@ internal sealed class WifiService : IDisposable
     {
         if (network.Ssid == HiddenSsidLabel)
         {
-            return "Cannot connect to a hidden network from here";
+            return Strings.Wifi_ErrorHidden;
         }
 
         if (!network.IsConnectable)
         {
-            return "Cannot connect to this network";
+            return Strings.Wifi_ErrorUnconnectable;
         }
 
         if (IsEnterpriseAuth(network.AuthAlgorithm))
         {
-            return "Enterprise network — connect from Wi-Fi settings";
+            return Strings.Wifi_ErrorEnterprise;
         }
 
         return null;
@@ -106,14 +108,14 @@ internal sealed class WifiService : IDisposable
 
         if (!WlanApi.TryOpen(out IntPtr handle))
         {
-            return (false, "Wi-Fi service could not be started");
+            return (false, Strings.Wifi_ErrorServiceNotStarted);
         }
 
         try
         {
             if (!WlanApi.TryGetInterfaceGuid(handle, out Guid guid))
             {
-                return (false, "Adapter not found");
+                return (false, Strings.Wifi_ErrorNoAdapter);
             }
 
             string profileName;
@@ -125,13 +127,13 @@ internal sealed class WifiService : IDisposable
             {
                 if (network.IsSecured && string.IsNullOrEmpty(password))
                 {
-                    return (false, "Password required");
+                    return (false, Strings.Wifi_ErrorPasswordRequired);
                 }
 
                 string xml = BuildProfileXml(network.Ssid, network.IsSecured ? password : null, network.AuthAlgorithm);
                 if (!WlanApi.TrySetProfile(handle, guid, xml, out uint reason))
                 {
-                    return (false, $"Could not create profile (error {reason})");
+                    return (false, string.Format(Strings.Wifi_ErrorProfileFormat, reason));
                 }
 
                 profileName = network.Ssid;
@@ -139,7 +141,7 @@ internal sealed class WifiService : IDisposable
 
             return WlanApi.TryConnectProfile(handle, guid, profileName)
                 ? (true, null)
-                : (false, "Could not connect");
+                : (false, Strings.Wifi_ErrorConnect);
         }
         finally
         {
@@ -151,19 +153,19 @@ internal sealed class WifiService : IDisposable
     {
         if (!WlanApi.TryOpen(out IntPtr handle))
         {
-            return (false, "Wi-Fi service could not be started");
+            return (false, Strings.Wifi_ErrorServiceNotStarted);
         }
 
         try
         {
             if (!WlanApi.TryGetInterfaceGuid(handle, out Guid guid))
             {
-                return (false, "Adapter not found");
+                return (false, Strings.Wifi_ErrorNoAdapter);
             }
 
             return WlanApi.TryDisconnect(handle, guid)
                 ? (true, null)
-                : (false, "Could not disconnect");
+                : (false, Strings.Wifi_ErrorDisconnect);
         }
         finally
         {

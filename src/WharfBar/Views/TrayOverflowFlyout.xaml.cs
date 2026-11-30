@@ -33,6 +33,13 @@ public partial class TrayOverflowFlyout : UserControl
 
     internal event Action<TrayOverflowInvokeRequest>? IconInvoked;
 
+    /// <summary>
+    /// Pointer entered a parked mirror icon. Used for the bounded pre-hover refresh only — never
+    /// for a click (the click has its own repair blip) and never for a reorder (parked icons are
+    /// not part of the strip order).
+    /// </summary>
+    internal event Action? IconHovered;
+
     internal event EventHandler? NativeOverflowRequested;
 
     internal void OnFlyoutOpened()
@@ -118,6 +125,7 @@ public partial class TrayOverflowFlyout : UserControl
         cell.MouseMove += OnCellMouseMove;
         cell.MouseLeftButtonUp += OnCellMouseLeftButtonUp;
         cell.LostMouseCapture += OnCellLostCapture;
+        cell.MouseEnter += (_, _) => IconHovered?.Invoke();
         cell.PreviewMouseRightButtonUp += OnCellRightUp;
         cell.MouseRightButtonUp += OnCellRightUp;
         return cell;

@@ -2,7 +2,10 @@
 
 ## One sentence
 
-On Windows, a **top bar + dock** inspired by Windows, macOS, and Linux desktops: .NET 8 WPF + WPF-UI + Win32 P/Invoke.
+On Windows, a **top bar + dock** inspired by Windows, macOS, and Linux desktops: .NET 8 WPF +
+WPF-UI + Win32 P/Invoke. The repo also builds and ships the user's **WharfBeing** digital-wellbeing
+tracker as a vendored companion app (`src/WharfBeing/`, own exe) that the shell launches and
+surfaces in the top bar and the island.
 
 ## Priority (when they conflict)
 
@@ -16,11 +19,12 @@ On Windows, a **top bar + dock** inspired by Windows, macOS, and Linux desktops:
 - **Top bar:** logo on the left (drawn, `logoStyle`) + system stats (`CPU x% · GPU y% · RAM z%`;
  on multiple GPUs a `GPU0/GPU1` split: `topBar.showGpuPerAdapter`;
  `topBar.showSystemStats`, `SystemStatsService`; hovering shows the sparkline and network speed, the bar stays 30 DIP) + menu (`About` / `Close`); on the right, the status strip
- (`trayMirror` → `trayOverflow` → `volume` → `brightness` → `network` → `battery` →
+ (`trayMirror` → `trayOverflow` → `volume` → `brightness` → `network` → `wharfBeing` → `battery` →
  `controlCenter` → `dateTime` → `notifications`; the Windows tray-corner order, customizable).
- `volume` and `brightness` are on by default (catalog **v6**, 2026-11-12); `media` stays in the
- catalog but is off. An untouched old default is migrated once; a saved `statusItems` list is not
- stripped. Island pill in the center:
+ `volume` and `brightness` are on by default (catalog **v7**, 2026-11-26); `media` stays in the
+ catalog but is off; `wharfBeing` is inserted by the v7 migration and **renders only while a valid
+ WharfBeing summary exists** (see the WharfBeing bullet below). An untouched old default is
+ migrated once; a saved `statusItems` list is not stripped. Island pill in the center:
  idle `Clipboard` or, with `island.idleLabel=lastClip`, the last clip, now playing via `island.musicPresence`
  (`persistent` default / `transient`), a short meter for volume, brightness, and battery,
  at most two satellites on a HUD face (persistent music and clipboard together; a now-playing pill has none). Low-battery threshold
@@ -46,10 +50,14 @@ On Windows, a **top bar + dock** inspired by Windows, macOS, and Linux desktops:
  `bottom-center` and `left` (the retired corner anchors load as `bottom-center`); right-click context menu (title card, `Pin to Dock`/`Unpin`,
  `End task`, `Close window`, `Run as administrator`, `Open file location`, `New window`,
  **`Windows`**).
- Hover preview: one card per window (still preview + title, up to 8, open windows before minimized);
- a click on either the preview or the title activates/restores that exact window. A taskbar progress
+ Hover/click card: **no screen previews**. A hovered running tile shows a compact themed card
+ with the app icon + app name; an app with 2+ windows shows a vertical list of titled rows
+ (18 DIP icon + window title, up to 8, open windows before minimized) and a click on a row
+ activates/restores that exact window. A plain click on a multi-window tile opens the same
+ titled list **sticky** (stays until a row/Escape/click-outside); a single-window tile click keeps
+ the taskbar-style toggle. Moving the pointer from the tile into the card never flickers. A taskbar progress
  bar under the icon (no bar when UIA is empty);
- a short accent pulse on an icon that wants attention. The badge, the line, and the preview cards count only windows on that dock's
+ a short accent pulse on an icon that wants attention. The badge, the line, and the window lists count only windows on that dock's
  monitor. Launchpad, Task View (Görev Görünümü), Downloads, and the trash are built-in tiles
  (not written to the pin folder). Task View sits right after Launchpad and opens the Windows Task View
  (`Win+Tab`); its glyph is themed with the launch tile on theme/accent changes.
@@ -109,14 +117,21 @@ Full structure: [`../docs/01-architecture.md`](../docs/01-architecture.md).
  + `SendMessage` click-forward; RPM/injection/undocumented APIs are **forbidden**;
  hidden icons are out of scope (`Win+B` remains); system icons are dropped by the tooltip filter.
  On Windows 11 25H2 (no classic toolbar) the mirror reads the XAML tray through UI Automation; a
- parked auto-hide bar virtualizes its buttons, so the only read is a gated state blip (bootstrap +
- bounded retries, later rare idle upkeep — never from a click or a theme change). There is no
+ parked auto-hide bar virtualizes its buttons, so a read needs a gated state blip (bootstrap +
+ bounded retries; later rare idle upkeep; plus bounded event-driven refreshes for network/VPN,
+ session unlock/resume and a pointer-enter on the bar — never from a click itself or a theme
+ change; cooldowns 60 s user-initiated / 5 min background, 10 s startup quiet period). There is no
  cursor-hopping quiet read. An empty read never clears a populated mirror; only a new
  `Shell_TrayWnd` resets it. Clicks are cursor-free: UIA `InvokePattern` (left), two invokes
  (double), verified focus + the Menu key (right) on the element cached with the snapshot. A menu
  owner's warp to the real tray icon is prevented: `TrayPointerGuard` clips the pointer with
  `ClipCursor` (`ClipMarginPx = 6`) right before the Menu key and releases the clip after
  `ClipHoldMs = 150` ms, with a short escape watcher (`TrayCursorWarp`) as the fallback.
+ The re-anchor watcher is **armed before** the Menu key/mouse message is posted (a newer click
+ supersedes an older discovery instead of being dropped) and keeps watching ~1 s after the first
+ move for late/asynchronously positioned owner menus. Mirror icons can be dragged among themselves
+ to reorder; the order persists to the soft `topBar.trayOrder` list (empty = live tray order,
+ unknown keys append in tray order, pill-parked keys excluded, no schema bump).
 10. **Dock pins (ADR-005, 2026-10-07):** the left group **reads** the `User Pinned` folder
  (it does not write it). `dock.items` remains the pin/unpin path. Hiding/restoring the taskbar
  is the subject of §3. The magnification engine is pure (`DockMagnification` / `DockStripLayout`); the window
@@ -124,8 +139,10 @@ Full structure: [`../docs/01-architecture.md`](../docs/01-architecture.md).
 11. **A sub-medium integrity token cannot drive the shell.** UIPI silently drops
  `ShowWindow(Shell_TrayWnd, SW_HIDE)`, `SHAppBarMessage(ABM_NEW/ABM_SETPOS)` and `SetWindowLong`, so a
  WharfBar launched from a sandboxed terminal (or any low-integrity parent) runs with the taskbar
- visible and no top-edge reservation. `ProcessIntegrity` detects this at startup and warns; the fix
- is to launch normally (Explorer, or `run.bat` from a normal terminal). See
+ visible and no top-edge reservation. `ProcessIntegrity` detects this at startup and **refuses to
+ start** (OK-only explanation, then exit before any window/AppBar exists): a "continue anyway" half
+ shell looked like a product bug (taskbar visible under the dock, maximized windows over the bar).
+ The fix is to launch normally (Explorer, or `run.bat` from a normal terminal). See
  [`docs/04-gotchas.md`](../docs/04-gotchas.md).
 
 ## Document map
@@ -170,6 +187,41 @@ are done: live Wi-Fi list + connect and disconnect (`WifiService`, wlanapi.dll; 
 night light falls back to Settings when it cannot be written (`NightLightService`,
 CloudStore best-effort + session override), native project panel with 4 modes (`ProjectionService`,
 `QueryDisplayConfig`/`SetDisplayConfig`), tile animations (in-place pop + color transition).
+**Hardware capability gating (2026-11-26):** `SystemCapabilitiesService` + pure
+`QuickSettingsCapabilityFilter` probe the machine (wlanapi interface enumeration + a `Wireless80211`
+NIC fallback for Wi-Fi, WinRT radios for Bluetooth, `GetSystemPowerStatus` for battery, active
+display-path count for projection) and hide the tiles/pages and the battery status item the hardware
+does not support; the probe is lazy (startup, QS open, `WM_DISPLAYCHANGE`, 20 s gate) and fail-open,
+and a placed radio that is merely switched **off** keeps its tile. The saved `topBar.statusItems` is
+not rewritten. Settings/QS/island UI copy is fully localized through `Strings.resx` +
+`Strings.tr.resx` (no hardcoded English user-facing literals; `Strings.Designer.cs` is hand-maintained
+because MSBuild does not regenerate it).
+**WharfBeing indicator (2026-11-26):** the user's **WharfBeing** digital-wellbeing tracker is a
+**vendored app in this repo** (`src/WharfBeing`, own `WharfBeing.exe`) and ships in the release
+payload as `WharfBeing\WharfBeing.exe` beside `WharfBar.exe`; it stays an independent process and
+its UI is not embedded / no assembly is loaded (ADR-017 untouched). WharfBar resolves the
+co-located exe (`AppContext.BaseDirectory\WharfBeing\WharfBeing.exe`, then a sibling exe, then the
+configured/observed/install paths) and **auto-starts it once at shell startup, minimized**
+(`topBar.wharfBeingAutoStart`, default on; `--minimized` so the tracker stays in the tray and no
+window pops over the desktop); it is deliberately **not stopped** when WharfBar exits. The tracker
+publishes a documented atomic `%LOCALAPPDATA%\WharfBeing\summary.json` (schemaVersion 1:
+`updatedUtc`, `todaySeconds`, `goalMinutes`, `focusMinutesToday`, `limitHitCount`,
+`trackingEnabled`, `topApps[{name,seconds}]`) that WharfBar reads read-only
+(`WharfBeingService` + pure `WharfBeingSummaryParser`, 30 s file-stamp poll with a same-tick
+process/window probe; missing/invalid/>24 h = no data, ≥3 min = stale). "Open WharfBeing" raises a
+running tracker's window (or starts it via its single-instance guard); the tracker skips WharfBar's
+own windows as application time (shell chrome is not screen time).
+- **Top bar:** status item **`wharfBeing`** (catalog **v7**, inserted after `network` for older
+configs) shows today's screen time and hides itself when there is no data; stale data dims. Left
+click opens `WharfBeingFlyout` (today total, goal progress bar, focus minutes, limit hits, top-3
+apps, status line, "Open WharfBeing" + "Refresh").
+- **Island:** the hub's 8th tab **`being`** (label `Denge` / "Wellbeing", `island.wharfBeingTab`
+default on) shows the small-details card — today's total, goal bar, focus/limit, top-3 apps with
+share bars, status — plus "Open/Start WharfBeing" + "Refresh"; it hides when the flag is off and
+falls back to Clipboard for a saved `island.hubTab="being"`. The tab strip folds labels once they
+do not fit (8 tabs).
+- **Settings:** Top bar → WharfBeing card (`topBar.wharfBeingPath` + Browse + auto-start toggle +
+  Open/Start); Island → the tab toggle.
 **Color overlay (veil):** fullscreen color overlay from the QS tile + a global shortcut (Ctrl+F11);
 `Overlay` settings page (color/opacity/shortcut).
 **Media panel (SMTC):** top bar `media` item (visible only while a session exists) + media

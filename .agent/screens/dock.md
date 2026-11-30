@@ -99,11 +99,11 @@ a backgrounded window. Tooltip uses the system style
 (`SHGFI_DISPLAYNAME` — a `File Explorer.lnk` file becomes `File Explorer`). If the shell name only
 repeats the file name, the application segment of the window title is used
 (`wharfbar - File Explorer` → `File Explorer`). The balloon is at the horizontal center of the target; the gap
-is 25 DIP and scales with DPI. The tooltip is switched off for the hovered running app before the preview
-timer starts (the system balloon is 250 ms, the preview 220 ms): closing it once the card is open is too late,
-the queued balloon lands over the cards. It comes back when the card closes or the preview never opened.
-The card has no frame and no top light line.
-
+is 25 DIP and scales with DPI. The system tooltip is switched off for the hovered running app before the
+card timer starts (system balloon 250 ms, hover card 220 ms): closing it once the card is open is too late,
+the queued balloon lands over the card. It comes back when the card closes or the card never opened.
+The card has no frame and no top light line. The card shows the app icon + name (single window) or a
+titled list (2+ windows) - it draws no screen previews (removed 2026-11-26).
 `DockMagnification` / `DockStripLayout` stay pure and tested; the live strip pushes `MaxScale = 1`.
 The window is `PlateWidth` / `PlateHeight` (an empty dock budgets one button). No `SetWindowPos` on hover.
 There is no ScrollViewer — a large number of icons is clipped to the window width. `dock.magnification` stays in JSON and is read, and is not applied.
@@ -120,14 +120,14 @@ Hover does not grow the icon; the live strip scale is 1. The dock's first placem
 
 | Action | Behavior |
 |---|---|
-| Left click | Bring forward / launch; a second click minimizes (`WindowActivationService`) |
+| Left click | Bring forward / launch; a second click minimizes (`WindowActivationService`). On a running tile with 2+ windows it opens the titled window list instead (sticky; a row click activates that window) |
 | Left click (folder / `Downloads`) | Directory-stack flyout. A file uses `ShellExecuteW` (the registered verb). A folder goes down one level |
 | Left click (trash) | `shell:RecycleBinFolder` |
 | Left click (Task View) | Toggles the Windows Task View with a synthesized Win+Tab |
-| Hover (running app) | A card per window (still preview + title, up to 8 in rows of 4, open windows first then minimized). A single-window app gets one card too. A click on the card — preview or title — activates/restores that exact window and closes the card |
+| Hover (running app) | A compact card: app icon + app name for one window, or up to 8 titled rows (18 DIP icon + window title, open windows first then minimized) for 2+ windows. No screen preview/thumbnail. A row click activates/restores that exact window and closes the card; the 350 ms close timer is cancelled while the pointer is inside the card |
 | Right click (icon) | The menu below. Downloads, the trash and Task View have only the title + `Open` |
 | Right click (empty plate) | Background: Mica / Transparent / Tint + opacity (tint) |
-| Drag | Reorder pinned items; an accent line shows the target; the click is suppressed |
+| Drag | Reorder pinned items with pointer tracking (mouse capture + app-icon ghost + a 120 ms animated insertion gap); Escape / right-click / release outside cancels; a release never launches the app, and the click is suppressed |
 | Drop | Adds `.lnk/.exe/.bat/.cmd`; dedupes by path |
 | Drop (trash) | `SHFileOperationW` `FO_DELETE` \| `FOF_ALLOWUNDO`. A reparse directory is rejected |
 
@@ -147,20 +147,25 @@ Right-click menu (`BuildContextMenuForItem`) — item conditions come from the c
 
 ## Surface (ADR-014)
 
-A single flyout (`SurfaceFlyout`): one card per window on hover, a directory
-stack when a folder is clicked. No nested `Popup`. On close it releases every card and cancels the
-capture in flight.
+A single flyout (`SurfaceFlyout`): a compact hover/click card for a running app, a directory
+stack when a folder is clicked. No nested `Popup`. The card is one `Popup` + a themed `Border`/
+`StackPanel`; it releases the model on close.
 
-The cards do **not** use DWM thumbnails: `DwmRegisterThumbnail` rejects a layered window and a child
-HWND as the destination (`E_INVALIDARG`), and this flyout is a layered popup whose preview surface
-would be a child HWND (`docs/04-gotchas.md`). Each card is one `PrintWindow` frame
-(`DockWindowPreview` on top of `DockWindowSnapshot`) captured off the UI thread, downscaled on the UI
-thread and drawn as a plain WPF image, so the whole card stays clickable and there is no airspace.
-The image appears on top of the app icon placeholder when the capture lands. A window with no usable
-frame (a minimized window whose minimize frame WharfBar did not capture, an occluded/blank capture)
-keeps the app icon and its title — never a black square. Window selection, ordering, and the 8-card
-cap are `DockWindowPicker` (open windows before minimized, dedup by handle, this monitor only; a
-minimized window is placed from its restored rectangle).
+The card shows the app icon + app name for a single-window app, and for 2+ windows a vertical
+list of rows (18 DIP icon + window title, `CharacterEllipsis`, full title in the tooltip), up to
+`DockWindowPicker.MaxWindows` (8) rows, open windows before minimized, this dock monitor only
+(a minimized window is placed from its restored rectangle). There is **no screen preview**: the
+old `PrintWindow` thumbnail cards (`DockWindowPreview`) were removed on 2026-11-26 - the user
+asked for the logo and name only, and the thumbnails were also what rendered browser content
+over/under the dock. The model is rebuilt from the live census table every time the card opens
+(`DockHoverCardModel`), so titles are current. DWM thumbnails remain impossible (`E_INVALIDARG`
+for a layered/child destination; `docs/04-gotchas.md`), which is fine because nothing is drawn
+from the target window.
+
+Hover uses the card with a 350 ms close timer; a multi-window tile click converts it to a
+**sticky** list (`StaysOpen=false`; Escape / outside click closes; the owning tile's mouse-up is
+swallowed once). A single-window tile click keeps the toggle-minimize/restore behaviour. A row
+click activates that exact window through the restore-cue path.
 
 A thin progress bar under the icon paints the
 `RangeValue` / `ItemStatus` reading the shell exposes on the taskbar button (normal percent, indeterminate, paused, error).
@@ -189,8 +194,8 @@ new anchor and re-reserves the work area on that edge.
 `docs/04-gotchas.md` → the entries whose titles start with `Dock`. Also:
 
 - OLE drop acceptance was **not measured**. Mica mode is not layered; transparent and tint modes
-  are layered. If a layered `Topmost` window is not accepted as a target, file drop **and**
-  in-app reorder fall together (`RegisterDragDrop` is per HWND).
-- Drag and click are the same button; suppression is a one-shot, not a mode switch (`_suppressNextClick`), because
-  the drop changes the order and changes the contents of the released cell.
+  are layered. If a layered `Topmost` window is not accepted as a target, file drops and the
+  cross-dock reorder fallback fail together (`RegisterDragDrop` is per HWND). **Internal**
+  tile reorder no longer depends on OLE (pointer-tracked since 2026-11-26); OLE remains only
+  for Explorer file drops and for handing a drag off to another dock.
 - The plate rhythm was not verified with the mouse ([`conventions.md`](../conventions.md) § Test list).

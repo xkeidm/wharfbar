@@ -18,6 +18,6 @@ public partial class AboutPage : Page
             : string.Format(Strings.About_VersionFormat, AppVersion.Current);
 
         string os = SystemVersion.IsWindows11 ? "Windows 11" : "Windows 10";
-        PlatformText.Text = $".NET {Environment.Version.Major} — {os}";
+        PlatformText.Text = string.Format(Strings.About_PlatformFormat, Environment.Version.Major, os);
     }
 }

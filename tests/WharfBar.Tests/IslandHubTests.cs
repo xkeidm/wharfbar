@@ -1,3 +1,4 @@
+using System;
 using WharfBar.Models;
 using WharfBar.Services;
 using Xunit;
@@ -80,5 +81,71 @@ public class IslandHubTests
     public void Resolve_SavedCamera_MusicAvailable_Resolves()
     {
         Assert.Equal(IslandHubTab.Camera, IslandHub.Resolve("camera", musicAvailable: true));
+    }
+
+    [Theory]
+    [InlineData("being", IslandHubTab.WharfBeing)]
+    [InlineData(" BEING ", IslandHubTab.WharfBeing)]
+    [InlineData("beingX", IslandHubTab.Clipboard)]
+    internal void Normalize_Being_ReturnsTheWharfBeingTab(string value, IslandHubTab expected)
+        => Assert.Equal(expected, IslandHub.Normalize(value));
+
+    [Fact]
+    public void ToConfig_WharfBeing_WritesTheBeingId()
+        => Assert.Equal("being", IslandHub.ToConfig(IslandHubTab.WharfBeing));
+
+    [Fact]
+    public void ToConfig_WharfBeing_RoundTrips()
+        => Assert.Equal(
+            IslandHubTab.WharfBeing,
+            IslandHub.Normalize(IslandHub.ToConfig(IslandHubTab.WharfBeing)));
+
+    [Fact]
+    public void Resolve_SavedBeing_WithTheTabOn_Resolves()
+        => Assert.Equal(
+            IslandHubTab.WharfBeing,
+            IslandHub.Resolve("being", musicAvailable: true, wharfBeingAvailable: true));
+
+    [Fact]
+    public void Resolve_SavedBeing_WithTheTabOff_FallsBackToClipboard()
+        => Assert.Equal(
+            IslandHubTab.Clipboard,
+            IslandHub.Resolve("being", musicAvailable: true, wharfBeingAvailable: false));
+
+    [Fact]
+    public void Resolve_TwoArgumentOverload_StillTreatsBeingAsAvailable()
+        => Assert.Equal(IslandHubTab.WharfBeing, IslandHub.Resolve("being", musicAvailable: false));
+
+    [Fact]
+    public void EightTabs_Visibility_ConsidersTheSurfaceAndEverySoftFlag()
+    {
+        // Primary surface, session active, every optional tab on: all eight tabs are visible.
+        var all = new IslandHubTabFlags(
+            PrimarySurface: true,
+            MusicAvailable: true,
+            ShelfTab: true,
+            PrompterTab: true,
+            CameraTab: true,
+            ColorPickerTab: true,
+            WharfBeingTab: true);
+
+        foreach (IslandHubTab tab in Enum.GetValues<IslandHubTab>())
+        {
+            Assert.True(IslandHub.IsTabVisible(tab, all), $"tab {tab} should be visible");
+        }
+
+        // WharfBeing off: only that tab drops out.
+        var beingOff = all with { WharfBeingTab = false };
+        Assert.False(IslandHub.IsTabVisible(IslandHubTab.WharfBeing, beingOff));
+        Assert.True(IslandHub.IsTabVisible(IslandHubTab.Clipboard, beingOff));
+
+        // Secondary surface with a session: Music only, every body tab hidden.
+        var secondary = all with { PrimarySurface = false };
+        Assert.True(IslandHub.IsTabVisible(IslandHubTab.Music, secondary));
+        Assert.False(IslandHub.IsTabVisible(IslandHubTab.WharfBeing, secondary));
+        Assert.False(IslandHub.IsTabVisible(IslandHubTab.Clipboard, secondary));
+
+        // No session: no Music tab either.
+        Assert.False(IslandHub.IsTabVisible(IslandHubTab.Music, all with { MusicAvailable = false }));
     }
 }

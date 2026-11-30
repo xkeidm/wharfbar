@@ -37,4 +37,14 @@ internal static class TopBarContrastPolicy
     /// <summary>&gt;= <see cref="LightWallpaperThreshold"/> → dark text, else light text.</summary>
     internal static BarTextTone Decide(double stripLuma)
         => stripLuma >= LightWallpaperThreshold ? BarTextTone.DarkText : BarTextTone.LightText;
+
+    /// <summary>
+    /// Palette tone for a sampler result. A null/unknown luma (no wallpaper path, missing or
+    /// unreadable file, decode failure) must still paint a palette: the bar falls back to the
+    /// theme brushes. Returning <see cref="BarTextTone.FollowTheme"/> here is what keeps the
+    /// <c>Bar.*</c> keys defined — without it the bar's own DynamicResource references stay
+    /// unresolved (logo loss / default-black pill caption on a dark bar).
+    /// </summary>
+    internal static BarTextTone ToneFor(double? stripLuma)
+        => stripLuma is { } luma ? Decide(luma) : BarTextTone.FollowTheme;
 }

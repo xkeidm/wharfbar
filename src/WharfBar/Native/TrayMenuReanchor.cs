@@ -60,23 +60,42 @@ internal static class TrayMenuReanchor
     /// start) open theirs well past 1 s; the old caller passed a 1 s budget and timed out.
     /// </summary>
     internal const int WatchTimeoutMs = 2500;
-    private const int WatchPollMs = 40;
+    internal const int WatchPollMs = 40;
+
+    /// <summary>
+    /// After the first move the watch keeps discovering and re-anchoring for this long: an owner
+    /// that creates its flyout asynchronously, or positions it and then moves it again, must still
+    /// be caught. The watcher no longer stops at the first <c>SetWindowPos</c>.
+    /// </summary>
+    internal const int PostMoveWatchMs = 1000;
+
+    /// <summary>Move elapsed time at which the diag log marks the re-anchor as "late".</summary>
+    internal const int LateMoveMs = 500;
+
+    /// <summary>
+    /// How long the caller waits for the watcher thread to acknowledge it is armed. The discovery
+    /// slot and the click zone are claimed synchronously before this, so a popup created inside
+    /// the gesture is already "new"; the wait just guarantees the loop is really running before
+    /// the Menu key / mouse message goes out.
+    /// </summary>
+    internal const int ArmTimeoutMs = 250;
 
     /// <summary>
     /// After the move, some owners (EarTrumpet, XAML flyouts) re-position their own window once
     /// their show animation or layout pass finishes. Watch that long and put it back.
     /// </summary>
     internal const int ReassertWindowMs = 1500;
-    private const int ReassertPollMs = 50;
     internal const int ReassertMaxMoves = 4;
     internal const int ReassertTolerancePx = 8;
 
     /// <summary>
-    /// The process-wide single-watcher gate: at most one discovery watch runs at a time and a moved
-    /// window has exactly one owning watch. Static on purpose — overlapping clicks all come through
-    /// the same entry points.
+    /// The process-wide single-watcher gate: at most one discovery watch is active at a time and a
+    /// moved window has exactly one owning watch. A newer click supersedes the older discovery (the
+    /// newest click's anchor wins) instead of being rejected — rejecting it left the second click's
+    /// menu at the bottom edge, which is the "sometimes it opens below" report. Static on purpose —
+    /// overlapping clicks all come through the same entry points.
     /// </summary>
-    private static readonly ReanchorWatchGate WatchGate = new();
+    internal static readonly ReanchorWatchGate WatchGate = new();
 
     /// <summary>
     /// Pure: did the owner move the popup away from where it was re-anchored? A few pixels of
@@ -215,214 +234,56 @@ internal static class TrayMenuReanchor
     }
 
     /// <summary>
-    /// Watches up to <see cref="WatchTimeoutMs"/> for a new popup near
-    /// <paramref name="buttonRect"/> and moves it below <paramref name="anchor"/>. Runs on a
-    /// background thread; bounded, so no cancellation is required. No-op when no candidate
-    /// appears (menu already closed, shell-hosted flyout elsewhere, …).
-    /// Pass a pre-click <see cref="CaptureVisibleWindows"/> snapshot so a menu created by the
-    /// click is not treated as already open.
+    /// Arms the popup watcher <b>before</b> the synthetic gesture is sent. Everything that decides
+    /// whether a popup can be matched — the primary frame/work area, the click zone and the
+    /// process-wide discovery slot — is resolved synchronously here; the returned watch then runs
+    /// its discovery/re-anchor loop on a dedicated background thread for up to
+    /// <see cref="WatchTimeoutMs"/> (or <see cref="ReassertWindowMs"/> after a move), and the
+    /// caller waits until the loop is actually running before it posts the Menu key / mouse
+    /// message. Pass a pre-click <see cref="CaptureVisibleWindows"/> snapshot so a menu created by
+    /// the gesture is not treated as already open.
     /// </summary>
-    internal static bool TryReanchor(RECT buttonRect, RECT anchor) =>
-        TryReanchor(buttonRect, anchor, CaptureVisibleWindows(), WatchTimeoutMs);
-
-    internal static bool TryReanchor(RECT buttonRect, RECT anchor, HashSet<IntPtr> existing) =>
-        TryReanchor(buttonRect, anchor, existing, WatchTimeoutMs);
-
-    internal static bool TryReanchor(RECT buttonRect, RECT anchor, HashSet<IntPtr> existing, int timeoutMs)
+    /// <returns>
+    /// The armed watch (owned by the caller until the loop ends), or null with a diag line when it
+    /// cannot be armed — never a silent drop.
+    /// </returns>
+    internal static TrayReanchorWatch? Arm(RECT buttonRect, RECT anchor, HashSet<IntPtr> existing)
     {
-        if (buttonRect.Width <= 0 || anchor.Width <= 0 || existing is null)
+        if (buttonRect.Width <= 0 || anchor.Width <= 0)
         {
-            return false;
+            TrayPeekDiagnostics.LogNote(
+                $"reanchor skipped: empty rect button={buttonRect.Width}x{buttonRect.Height} anchor={anchor.Width}x{anchor.Height}");
+            return null;
+        }
+
+        if (existing is null)
+        {
+            TrayPeekDiagnostics.LogNote("reanchor skipped: no pre-click window snapshot");
+            return null;
         }
 
         if (!TryGetPrimaryFrame(out RECT monitorBounds, out RECT workArea))
         {
-            return false;
+            TrayPeekDiagnostics.LogNote("reanchor skipped: primary frame unavailable");
+            return null;
         }
 
-        // Single-watcher gate: while another click's discovery watch is still looking for its
-        // popup, a second watch would compete for the same new windows (and their reassert loops
-        // would move one menu back and forth). The second click keeps its physical click but loses
-        // the re-anchor; that is the safer trade.
-        long watchId = WatchGate.TryBeginWatch();
-        if (watchId == 0)
+        RECT clickZone = ComputeClickZone(buttonRect, monitorBounds);
+        var watch = new TrayReanchorWatch(WatchGate, monitorBounds, workArea, clickZone, anchor, existing);
+        if (!watch.Start())
         {
-            TrayPeekDiagnostics.LogNote("reanchor skipped: another watch is running");
-            return false;
-        }
-
-        try
-        {
-            RECT clickZone = ComputeClickZone(buttonRect, monitorBounds);
-            uint ownPid = (uint)Environment.ProcessId;
-            int waitMs = timeoutMs > 0 ? timeoutMs : WatchTimeoutMs;
-            var claimedByOthers = new HashSet<IntPtr>();
-            var deadline = DateTime.UtcNow.AddMilliseconds(waitMs);
-            while (DateTime.UtcNow < deadline)
-            {
-                if (TryFindAndMoveNewPopup(
-                        watchId, ownPid, existing, claimedByOthers,
-                        clickZone, monitorBounds, workArea, anchor))
-                {
-                    return true;
-                }
-
-                Thread.Sleep(WatchPollMs);
-            }
-
-            TrayPeekDiagnostics.LogNote("reanchor timeout (no candidate)");
-            return false;
-        }
-        finally
-        {
-            WatchGate.EndWatch(watchId);
-        }
-    }
-
-    private static bool TryFindAndMoveNewPopup(
-        long watchId,
-        uint ownPid,
-        HashSet<IntPtr> existing,
-        HashSet<IntPtr> claimedByOthers,
-        RECT clickZone,
-        RECT monitorBounds,
-        RECT workArea,
-        RECT anchor)
-    {
-        IntPtr found = IntPtr.Zero;
-        CandidateWindow foundWindow = default;
-        NativeMethods.EnumWindows((hwnd, lParam) =>
-        {
-            if (existing.Contains(hwnd) || claimedByOthers.Contains(hwnd))
-            {
-                return true;
-            }
-
-            // Cheap filters before crossing the Win32 boundary for class/style strings; the pure
-            // classifier below repeats them so the rules stay unit-testable.
-            bool visible = NativeMethods.IsWindowVisible(hwnd);
-            if (!visible || NativeMethods.IsHungAppWindow(hwnd))
-            {
-                return true;
-            }
-
-            if (!TryDescribeWindow(hwnd, visible, out CandidateWindow window)
-                || !IsReanchorCandidate(window, ownPid, monitorBounds, clickZone))
-            {
-                return true;
-            }
-
-            found = hwnd;
-            foundWindow = window;
-            return false;
-        }, IntPtr.Zero);
-
-        if (found == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        // Claim the window before moving it. A claim released by an older watch's finished
-        // reassert loop means the window is free again; a claim held by a newer watch means that
-        // click's anchor wins — never fight over one popup.
-        if (!WatchGate.TryClaimWindow(found, watchId))
-        {
-            claimedByOthers.Add(found);
-            TrayPeekDiagnostics.LogNote(
-                $"reanchor skip hwnd={found} class={foundWindow.ClassName}: owned by another watch");
-            return false;
-        }
-
-        POINT pos = ComputeAnchoredPosition(foundWindow.Rect, anchor, workArea);
-        // The click path no longer shows and hides the tray (clicks are UIA-driven and cursor-free),
-        // so a popup owned by Shell_TrayWnd is not torn down at the end of the click any more: the
-        // owner is left alone. SWP_NOZORDER keeps the popup's own topmost z-order, which is above
-        // the top bar.
-        uint flags = NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOZORDER;
-
-        // A newer watch may have stolen the claim between the two checks; moving now would undo
-        // its move, so drop this one instead.
-        if (!WatchGate.OwnsWindow(found, watchId))
-        {
-            WatchGate.ReleaseWindow(found, watchId);
-            claimedByOthers.Add(found);
-            TrayPeekDiagnostics.LogNote(
-                $"reanchor skip hwnd={found} class={foundWindow.ClassName}: another watch took it");
-            return false;
-        }
-
-        if (!NativeMethods.SetWindowPos(found, IntPtr.Zero, pos.X, pos.Y, 0, 0, flags))
-        {
-            WatchGate.ReleaseWindow(found, watchId);
-            TrayPeekDiagnostics.LogNote($"reanchor move failed hwnd={found} class={foundWindow.ClassName}");
-            return false;
+            TrayPeekDiagnostics.LogNote($"reanchor skipped: watcher did not arm (watch={watch.Id})");
+            watch.Cancel();
+            return null;
         }
 
         TrayPeekDiagnostics.LogNote(
-            $"reanchor moved hwnd={found} class={foundWindow.ClassName} rect={foundWindow.Rect.Left},{foundWindow.Rect.Top},{foundWindow.Rect.Right},{foundWindow.Rect.Bottom} to {pos.X},{pos.Y}");
-        _ = Task.Run(() => ReassertPosition(
-            found, watchId, pos, anchor, workArea, flags | NativeMethods.SWP_NOZORDER));
-        return true;
+            $"reanchor armed watch={watch.Id} button={buttonRect.Left},{buttonRect.Top} anchor={anchor.Left},{anchor.Top} zone={clickZone.Left},{clickZone.Top},{clickZone.Right},{clickZone.Bottom}");
+        return watch;
     }
 
-    /// <summary>
-    /// Bounded follow-up: puts the popup back when its owner re-positions it after our move.
-    /// Stops when the window closes, when another (newer) watch claims the same hwnd, or after
-    /// <see cref="ReassertMaxMoves"/> / <see cref="ReassertWindowMs"/>. A size change (layout
-    /// pass) re-centres against the new size. The hwnd claim is held for the whole loop and
-    /// released on every exit path.
-    /// </summary>
-    private static void ReassertPosition(
-        IntPtr hwnd,
-        long watchId,
-        POINT target,
-        RECT anchor,
-        RECT workArea,
-        uint flags)
-    {
-        int moves = 0;
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        try
-        {
-            while (ShouldContinueReassert(
-                       windowAlive: NativeMethods.IsWindow(hwnd) && NativeMethods.IsWindowVisible(hwnd),
-                       ownsWindow: WatchGate.OwnsWindow(hwnd, watchId),
-                       moves: moves,
-                       elapsedMs: sw.ElapsedMilliseconds))
-            {
-                Thread.Sleep(ReassertPollMs);
-                if (!NativeMethods.IsWindow(hwnd) || !NativeMethods.GetWindowRect(hwnd, out RECT rect))
-                {
-                    return;
-                }
-
-                POINT wanted = ComputeAnchoredPosition(rect, anchor, workArea);
-                if (!ShouldReassert(rect, wanted, ReassertTolerancePx))
-                {
-                    target = wanted;
-                    continue;
-                }
-
-                moves++;
-                _ = NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, wanted.X, wanted.Y, 0, 0, flags);
-                TrayPeekDiagnostics.LogNote(
-                    $"reanchor reassert #{moves} hwnd={hwnd} from {rect.Left},{rect.Top} to {wanted.X},{wanted.Y} (was {target.X},{target.Y})");
-                target = wanted;
-            }
-
-            if (!WatchGate.OwnsWindow(hwnd, watchId))
-            {
-                TrayPeekDiagnostics.LogNote(
-                    $"reanchor reassert stop hwnd={hwnd}: another watch owns it");
-            }
-        }
-        finally
-        {
-            WatchGate.ReleaseWindow(hwnd, watchId);
-        }
-    }
-
-    private static bool TryDescribeWindow(IntPtr hwnd, bool visible, out CandidateWindow window)
+    /// <summary>Snapshot of one window's matching fields; shared with the armed watch loop.</summary>
+    internal static bool TryDescribeWindow(IntPtr hwnd, bool visible, out CandidateWindow window)
     {
         window = default;
         if (!NativeMethods.GetWindowRect(hwnd, out RECT rect))
@@ -445,7 +306,7 @@ internal static class TrayMenuReanchor
         return true;
     }
 
-    private static bool IsCloaked(IntPtr hwnd) =>
+    internal static bool IsCloaked(IntPtr hwnd) =>
         NativeMethods.DwmGetWindowAttribute(hwnd, NativeMethods.DWMWA_CLOAKED, out int value, sizeof(int)) == 0
         && value != 0;
 
@@ -492,10 +353,12 @@ internal readonly record struct CandidateWindow(
 /// <summary>
 /// Process-wide single-watcher gate for the tray popup re-anchor.
 /// <list type="bullet">
-/// <item>At most one discovery watch runs at a time: a concurrent <c>TryReanchor</c> gets no
-/// watch id and must not search for a popup.</item>
+/// <item>At most one discovery watch is active at a time. A newer click <b>supersedes</b> the
+/// older discovery instead of being rejected: a rejected second watch left its menu at the bottom
+/// edge, which is exactly the intermittent "sometimes it opens below" report. The older loop sees
+/// <see cref="IsWatching"/> false and stops without moving anything.</item>
 /// <item>A moved hwnd belongs to exactly one watch. A newer watch supersedes the claim (the
-/// newest click's anchor wins), and the older watch's reassert loop stops on its next check.
+/// newest click's anchor wins), and the older watch's re-anchor loop stops on its next check.
 /// </item>
 /// </list>
 /// The class is pure in-memory state (no Win32), so the concurrency rules are directly testable;
@@ -509,18 +372,15 @@ internal sealed class ReanchorWatchGate
     private long _lastWatchId;
 
     /// <summary>
-    /// Claims the single discovery slot. Returns a non-zero watch id, or <c>0</c> when another
-    /// watch is already looking for its popup.
+    /// Takes the discovery slot. Always returns a fresh non-zero watch id; an older watch id is
+    /// superseded and its <see cref="IsWatching"/> turns false, which makes its loop stop.
     /// </summary>
     internal long TryBeginWatch()
     {
         lock (_sync)
         {
-            if (_activeWatchId != 0)
-            {
-                return 0;
-            }
-
+            // A superseded watcher must never be able to EndWatch the active one: EndWatch only
+            // clears the slot when the id still matches, so replacing the id here is enough.
             _activeWatchId = ++_lastWatchId;
             return _activeWatchId;
         }
@@ -619,4 +479,345 @@ internal sealed class ReanchorWatchGate
             }
         }
     }
+}
+
+/// <summary>
+/// One armed popup watch. The watch claims the process-wide discovery slot synchronously in its
+/// constructor (before the gesture that opens the popup) and then runs a bounded background loop:
+/// <list type="bullet">
+/// <item>discover a newly appeared popup in the click zone and move it under the clicked mirror
+/// icon; keep discovering for <see cref="TrayMenuReanchor.PostMoveWatchMs"/> after the first move
+/// (owners that create their flyout asynchronously, or create more than one popup window);</item>
+/// <item>re-anchor a moved popup that its owner moves again, bounded by
+/// <see cref="TrayMenuReanchor.ReassertWindowMs"/> / <see cref="TrayMenuReanchor.ReassertMaxMoves"/>
+/// and by the per-hwnd ownership claim;</item>
+/// <item>give up after <see cref="TrayMenuReanchor.WatchTimeoutMs"/> with no candidate and say so
+/// in the diag log, and stop the moment a newer click supersedes the discovery slot.</item>
+/// </list>
+/// Each outcome is logged (<c>armed</c> / <c>moved</c> / <c>late</c> / <c>not found</c> /
+/// <c>superseded</c> / <c>skipped</c>) so a live session can be diagnosed. Documented
+/// <c>EnumWindows</c> / <c>SetWindowPos</c> only.
+/// </summary>
+internal sealed class TrayReanchorWatch
+{
+    /// <summary>Follow-up window after the first move: keep discovering and re-anchoring for this long.</summary>
+    private static readonly int FollowUpMs = Math.Max(TrayMenuReanchor.PostMoveWatchMs, TrayMenuReanchor.ReassertWindowMs);
+
+    private readonly ReanchorWatchGate _gate;
+    private readonly long _id;
+    private readonly RECT _monitorBounds;
+    private readonly RECT _workArea;
+    private readonly RECT _clickZone;
+    private readonly RECT _anchor;
+    private readonly HashSet<IntPtr> _existing;
+    private readonly HashSet<IntPtr> _claimedByOthers = [];
+    private readonly Dictionary<IntPtr, MovedPopup> _moved = [];
+    private readonly ManualResetEventSlim _armed = new(false);
+    private readonly TaskCompletionSource<bool> _discovery =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly uint _ownPid = (uint)Environment.ProcessId;
+    private int _ended;
+    private int _cleaned;
+
+    internal TrayReanchorWatch(
+        ReanchorWatchGate gate,
+        RECT monitorBounds,
+        RECT workArea,
+        RECT clickZone,
+        RECT anchor,
+        HashSet<IntPtr> existing)
+    {
+        _gate = gate;
+        _monitorBounds = monitorBounds;
+        _workArea = workArea;
+        _clickZone = clickZone;
+        _anchor = anchor;
+        _existing = existing;
+
+        // Claim the discovery slot here, synchronously, before the caller posts the gesture: the
+        // watch is conceptually armed at this point even if the worker thread starts a moment later.
+        _id = gate.TryBeginWatch();
+    }
+
+    internal long Id => _id;
+
+    /// <summary>
+    /// Starts the worker and waits (bounded) until its loop is running, so the caller can post the
+    /// Menu key / mouse message knowing the watcher is already watching.
+    /// </summary>
+    internal bool Start()
+    {
+        var thread = new Thread(Run)
+        {
+            IsBackground = true,
+            Name = "WharfBar.TrayReanchor",
+        };
+        thread.Start();
+        return _armed.Wait(TrayMenuReanchor.ArmTimeoutMs);
+    }
+
+    /// <summary>
+    /// Waits a bounded time for the first popup move so the caller can decide whether a fallback
+    /// keyboard gesture is worth trying. Returns true when a popup was moved or the watch is still
+    /// looking; false only when the watch has already finished without any candidate.
+    /// </summary>
+    internal bool WaitForDiscovery(int timeoutMs)
+    {
+        Task<bool> task = _discovery.Task;
+        try
+        {
+            return task.Wait(timeoutMs) ? task.Result : true;
+        }
+        catch (AggregateException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Stops the watch early (the gesture was refused, so no popup will appear). Cleanup happens on
+    /// the worker thread; the window claims and the discovery slot are released there.
+    /// </summary>
+    internal void Cancel()
+    {
+        Interlocked.Exchange(ref _ended, 1);
+        if (!_discovery.Task.IsCompleted)
+        {
+            _discovery.TrySetResult(false);
+        }
+    }
+
+    private void Run()
+    {
+        _armed.Set();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        long firstMoveAt = -1;
+        try
+        {
+            while (Volatile.Read(ref _ended) == 0)
+            {
+                if (!_gate.IsWatching(_id))
+                {
+                    TrayPeekDiagnostics.LogNote($"reanchor superseded watch={_id}");
+                    break;
+                }
+
+                long elapsed = sw.ElapsedMilliseconds;
+                if (firstMoveAt < 0 && elapsed >= TrayMenuReanchor.WatchTimeoutMs)
+                {
+                    TrayPeekDiagnostics.LogNote(
+                        $"reanchor not found watch={_id} elapsed={(int)elapsed}ms (no popup in the click zone)");
+                    break;
+                }
+
+                if (firstMoveAt >= 0 && elapsed - firstMoveAt >= FollowUpMs)
+                {
+                    TrayPeekDiagnostics.LogNote(
+                        $"reanchor watch done watch={_id} moved={_moved.Count} elapsed={(int)elapsed}ms");
+                    break;
+                }
+
+                long sinceFirstMove = firstMoveAt < 0 ? -1 : elapsed - firstMoveAt;
+                bool discoveryOpen = sinceFirstMove < 0
+                    || sinceFirstMove < TrayMenuReanchor.PostMoveWatchMs;
+                if (discoveryOpen)
+                {
+                    TryDiscoverAndMove(elapsed, ref firstMoveAt);
+                }
+
+                ReassertMoved(sw);
+                Thread.Sleep(TrayMenuReanchor.WatchPollMs);
+            }
+        }
+        catch (Exception ex)
+        {
+            TrayPeekDiagnostics.LogNote($"reanchor watch error watch={_id}: {ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            Cleanup();
+        }
+    }
+
+    /// <summary>
+    /// One discovery pass: find a new candidate in the click zone, claim it and move it under the
+    /// mirror icon. Keeps looking after the first move (owner-created flyouts arrive late).
+    /// </summary>
+    private void TryDiscoverAndMove(long elapsedMs, ref long firstMoveAt)
+    {
+        IntPtr found = IntPtr.Zero;
+        CandidateWindow foundWindow = default;
+        NativeMethods.EnumWindows((hwnd, lParam) =>
+        {
+            if (_existing.Contains(hwnd) || _claimedByOthers.Contains(hwnd) || _moved.ContainsKey(hwnd))
+            {
+                return true;
+            }
+
+            // Cheap filters before crossing the Win32 boundary for class/style data; the pure
+            // classifier below repeats them so the matching rules stay unit-testable.
+            bool visible = NativeMethods.IsWindowVisible(hwnd);
+            if (!visible || NativeMethods.IsHungAppWindow(hwnd))
+            {
+                return true;
+            }
+
+            if (!TrayMenuReanchor.TryDescribeWindow(hwnd, visible, out CandidateWindow window)
+                || !TrayMenuReanchor.IsReanchorCandidate(window, _ownPid, _monitorBounds, _clickZone))
+            {
+                return true;
+            }
+
+            found = hwnd;
+            foundWindow = window;
+            return false;
+        }, IntPtr.Zero);
+
+        if (found == IntPtr.Zero)
+        {
+            return;
+        }
+
+        // Claim the window before moving it. A claim held by a newer watch means that click's
+        // anchor wins — never fight over one popup.
+        if (!_gate.TryClaimWindow(found, _id))
+        {
+            _claimedByOthers.Add(found);
+            TrayPeekDiagnostics.LogNote(
+                $"reanchor skip hwnd={found} class={foundWindow.ClassName}: owned by another watch");
+            return;
+        }
+
+        POINT pos = TrayMenuReanchor.ComputeAnchoredPosition(foundWindow.Rect, _anchor, _workArea);
+        // The click path no longer shows and hides the tray (clicks are UIA-driven and cursor-free),
+        // so a popup owned by Shell_TrayWnd is not torn down at the end of the click any more: the
+        // owner is left alone. SWP_NOZORDER keeps the popup's own topmost z-order, above the bar.
+        uint flags = NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOZORDER;
+
+        // A newer watch may have stolen the claim between the two checks; moving now would undo
+        // its move, so drop this one instead.
+        if (!_gate.OwnsWindow(found, _id))
+        {
+            _gate.ReleaseWindow(found, _id);
+            _claimedByOthers.Add(found);
+            TrayPeekDiagnostics.LogNote(
+                $"reanchor skip hwnd={found} class={foundWindow.ClassName}: another watch took it");
+            return;
+        }
+
+        if (!NativeMethods.SetWindowPos(found, IntPtr.Zero, pos.X, pos.Y, 0, 0, flags))
+        {
+            _gate.ReleaseWindow(found, _id);
+            TrayPeekDiagnostics.LogNote($"reanchor move failed hwnd={found} class={foundWindow.ClassName}");
+            return;
+        }
+
+        bool late = elapsedMs >= TrayMenuReanchor.LateMoveMs;
+        _moved[found] = new MovedPopup(pos, Moves: 0, MovedAtMs: elapsedMs);
+        if (firstMoveAt < 0)
+        {
+            firstMoveAt = elapsedMs;
+            _discovery.TrySetResult(true);
+        }
+
+        TrayPeekDiagnostics.LogNote(
+            $"reanchor moved hwnd={found} class={foundWindow.ClassName} late={late} elapsed={(int)elapsedMs}ms " +
+            $"rect={foundWindow.Rect.Left},{foundWindow.Rect.Top},{foundWindow.Rect.Right},{foundWindow.Rect.Bottom} " +
+            $"to {pos.X},{pos.Y}");
+    }
+
+    /// <summary>
+    /// Puts a moved popup back when its owner re-positions it after our move. Stops per window when
+    /// it closed, when a newer watch claims it, or when its move/time budget is spent.
+    /// </summary>
+    private void ReassertMoved(System.Diagnostics.Stopwatch sw)
+    {
+        if (_moved.Count == 0)
+        {
+            return;
+        }
+
+        // Collect first, mutate after: a Dictionary cannot be written while it is enumerated.
+        var updates = new List<(IntPtr Hwnd, MovedPopup State, bool Finished)>(_moved.Count);
+        foreach ((IntPtr hwnd, MovedPopup state) in _moved)
+        {
+            bool alive = NativeMethods.IsWindow(hwnd) && NativeMethods.IsWindowVisible(hwnd);
+            bool owns = _gate.OwnsWindow(hwnd, _id);
+            long sinceMove = sw.ElapsedMilliseconds - state.MovedAtMs;
+            if (!TrayMenuReanchor.ShouldContinueReassert(alive, owns, state.Moves, sinceMove))
+            {
+                if (!owns)
+                {
+                    TrayPeekDiagnostics.LogNote(
+                        $"reanchor reassert stop hwnd={hwnd}: another watch owns it");
+                }
+
+                updates.Add((hwnd, state, true));
+                continue;
+            }
+
+            if (!NativeMethods.GetWindowRect(hwnd, out RECT rect))
+            {
+                updates.Add((hwnd, state, true));
+                continue;
+            }
+
+            POINT wanted = TrayMenuReanchor.ComputeAnchoredPosition(rect, _anchor, _workArea);
+            if (!TrayMenuReanchor.ShouldReassert(rect, wanted, TrayMenuReanchor.ReassertTolerancePx))
+            {
+                updates.Add((hwnd, state with { Target = wanted }, false));
+                continue;
+            }
+
+            int moves = state.Moves + 1;
+            _ = NativeMethods.SetWindowPos(
+                hwnd, IntPtr.Zero, wanted.X, wanted.Y, 0, 0,
+                NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_NOZORDER);
+            updates.Add((hwnd, state with { Target = wanted, Moves = moves }, false));
+            TrayPeekDiagnostics.LogNote(
+                $"reanchor reassert #{moves} hwnd={hwnd} from {rect.Left},{rect.Top} to {wanted.X},{wanted.Y} (was {state.Target.X},{state.Target.Y})");
+        }
+
+        foreach ((IntPtr hwnd, MovedPopup state, bool finished) in updates)
+        {
+            if (finished)
+            {
+                _gate.ReleaseWindow(hwnd, _id);
+                _moved.Remove(hwnd);
+            }
+            else
+            {
+                _moved[hwnd] = state;
+            }
+        }
+    }
+
+    private void Cleanup()
+    {
+        if (Interlocked.Exchange(ref _cleaned, 1) != 0)
+        {
+            return;
+        }
+
+        if (_gate.IsWatching(_id))
+        {
+            _gate.EndWatch(_id);
+        }
+
+        foreach (IntPtr hwnd in _moved.Keys)
+        {
+            _gate.ReleaseWindow(hwnd, _id);
+        }
+
+        _moved.Clear();
+        if (!_discovery.Task.IsCompleted)
+        {
+            _discovery.TrySetResult(false);
+        }
+
+        _armed.Set();
+    }
+
+    /// <summary>Target the popup was last placed at, and how many correction moves it already cost.</summary>
+    private readonly record struct MovedPopup(POINT Target, int Moves, long MovedAtMs);
 }

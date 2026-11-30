@@ -7,7 +7,10 @@
 - API, type, and config names stay English.
 - Code identifiers stay English. Code comments and XML doc comments are English.
 - Committed docs, code comments, and UI copy defaults are English-only; Turkish exists only in
-  `src/WharfBar/Resources/Strings.tr.resx` and `README.tr.md`.
+  `src/WharfBar/Resources/Strings.tr.resx` and `README.tr.md`. **Documented exception:** the
+  vendored companion app `src/WharfBeing/` keeps its own Turkish UI and copy (it is the user's app,
+  imported as-is; see [`../src/WharfBeing/README.md`](../src/WharfBeing/README.md)). Do not copy its
+  Turkish strings into WharfBar and do not translate it as part of WharfBar work.
 - Commit messages may be English or Turkish, short and why-focused.
 - `.cursor` rules stay short pointers; do not paste long guides into them.
 - **In-app UI:** English + Turkish via `Resources/Strings.resx` + `Strings.tr.resx`; preference is soft top-level `config.language` (`system` \| `en` \| `tr`, default `system`). Applies at startup (`LocalizationService`); change requires restart. This is separate from docs/README language rules above.

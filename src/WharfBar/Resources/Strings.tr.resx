@@ -818,12 +818,9 @@ Diskteki dosya kopyaları silinmez; onları ayrıca “Bırakılan dosyaları si
     <value>WharfBar: kısıtlı başlatma</value>
   </data>
   <data name="Startup_RestrictedLaunch_Message" xml:space="preserve">
-    <value>WharfBar kısıtlı izinlerle başlatıldı (örneğin sandbox içindeki bir çalışma klasöründen veya terminalden). Windows, görev çubuğunu gizlemesine ve ekranın üstündeki alanı ayırmasına izin vermiyor; bu yüzden masaüstü üst çubukla hizalı olmayacak. Bu modda ayar değişiklikleri kaydedilmez.
+    <value>WharfBar kısıtlı izinlerle başlatıldı (örneğin sandbox içindeki bir çalışma klasöründen, bir betikten veya terminalden). Windows, görev çubuğunu gizlemesine ve ekranın üstündeki alanı ayırmasına izin vermiyor; bu yüzden üst bar ve dock masaüstüyle hizalanamaz. WharfBar bu durumda başlamaz.
 
-WharfBar'ı sandbox dışında başlatın: derlenmiş dosyaları sandbox içindeki klasörün dışına kopyalayın (örneğin %LOCALAPPDATA%\WharfBar) ve WharfBar.exe'yi oradan çalıştırın; ya da run.bat'ı normal bir terminalden başlatın.
-
-Tamam: yine de devam et
-İptal: çık</value>
+Tamam'a basınca bu pencere kapanır. WharfBar'ı normal şekilde başlatın: kurulu bir kopya için Başlat menüsünü veya masaüstü kısayolunu kullanın, derlenmiş dosyaları sandbox klasörünün dışına kopyalayıp (örneğin %LOCALAPPDATA%\WharfBar) WharfBar.exe'yi oradan çalıştırın ya da run.bat'ı normal bir terminalden başlatın.</value>
   </data>
   <data name="ColorPicker_Title" xml:space="preserve">
     <value>Renk seçici</value>
@@ -1130,5 +1127,354 @@ Tamam: yine de devam et
   </data>
   <data name="Onboarding_FinishReplay" xml:space="preserve">
     <value>Bitti</value>
+  </data>
+
+  <data name="IslandPage_ColorSection" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="IslandPage_ColorTitle" xml:space="preserve">
+    <value>Ada rengi</value>
+  </data>
+  <data name="IslandPage_ColorDescription" xml:space="preserve">
+    <value>Albüm rengi: müzik çalarken hapı ve paneli kapak görselinden alınan renkle boyar. Sistem rengi: her zaman vurgu rengi. Nötr: renk yok.</value>
+  </data>
+  <data name="IslandPage_ColorAlbum" xml:space="preserve">
+    <value>Albüm rengi</value>
+  </data>
+  <data name="IslandPage_ColorSystem" xml:space="preserve">
+    <value>Sistem rengi</value>
+  </data>
+  <data name="IslandPage_ColorNeutral" xml:space="preserve">
+    <value>Nötr</value>
+  </data>
+  <data name="IslandPage_WallpaperSection" xml:space="preserve">
+    <value>Duvar kağıdı</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionTitle" xml:space="preserve">
+    <value>Geçiş efekti</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionDescription" xml:space="preserve">
+    <value>Duvar kağıdı değişirken uygulanan animasyon.</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionOff" xml:space="preserve">
+    <value>Kapalı</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionFade" xml:space="preserve">
+    <value>Solma</value>
+  </data>
+  <data name="IslandPage_WallpaperTransitionBlurFade" xml:space="preserve">
+    <value>Bulanık + solma</value>
+  </data>
+  <data name="IslandPage_WallpaperRespectTitle" xml:space="preserve">
+    <value>Windows animasyonunu izle</value>
+  </data>
+  <data name="IslandPage_WallpaperRespectDescription" xml:space="preserve">
+    <value>Açıkken Windows'ta Erişilebilirlik → Görsel efektler → Animasyon efektleri kapalıysa geçiş uygulanmaz.</value>
+  </data>
+  <data name="IslandPage_WallpaperAnimationOffHint" xml:space="preserve">
+    <value>Windows'ta animasyon efektleri kapalı — geçiş uygulanmıyor. Efekti yine de kullanmak için izlemeyi kapatın.</value>
+  </data>
+  <data name="About_PlatformFormat" xml:space="preserve">
+    <value>.NET {0} — {1}</value>
+  </data>
+  <data name="Qs_HiddenNetwork" xml:space="preserve">
+    <value>(Gizli ağ)</value>
+  </data>
+  <data name="Wifi_ErrorServiceNotStarted" xml:space="preserve">
+    <value>Wi-Fi hizmeti başlatılamadı</value>
+  </data>
+  <data name="Wifi_ErrorNoAdapter" xml:space="preserve">
+    <value>Bağdaştırıcı bulunamadı</value>
+  </data>
+  <data name="Wifi_ErrorPasswordRequired" xml:space="preserve">
+    <value>Parola gerekli</value>
+  </data>
+  <data name="Wifi_ErrorProfileFormat" xml:space="preserve">
+    <value>Profil oluşturulamadı (hata {0})</value>
+  </data>
+  <data name="Wifi_ErrorConnect" xml:space="preserve">
+    <value>Bağlanılamadı</value>
+  </data>
+  <data name="Wifi_ErrorDisconnect" xml:space="preserve">
+    <value>Bağlantı kesilemedi</value>
+  </data>
+  <data name="Wifi_ErrorHidden" xml:space="preserve">
+    <value>Gizli bir ağa buradan bağlanılamaz</value>
+  </data>
+  <data name="Wifi_ErrorUnconnectable" xml:space="preserve">
+    <value>Bu ağa bağlanılamıyor</value>
+  </data>
+  <data name="Wifi_ErrorEnterprise" xml:space="preserve">
+    <value>Kurumsal ağ — Wi-Fi ayarlarından bağlanın</value>
+  </data>
+  <data name="Bluetooth_UnnamedDevice" xml:space="preserve">
+    <value>(Adsız cihaz)</value>
+  </data>
+  <data name="IslandHub_Wallpaper" xml:space="preserve">
+    <value>Duvar kağıdı</value>
+  </data>
+  <data name="IslandHub_Shelf" xml:space="preserve">
+    <value>Raf</value>
+  </data>
+  <data name="IslandHub_Prompter" xml:space="preserve">
+    <value>Suflör</value>
+  </data>
+  <data name="IslandHub_Color" xml:space="preserve">
+    <value>Renk</value>
+  </data>
+  <data name="IslandHub_Being" xml:space="preserve">
+    <value>Denge</value>
+  </data>
+  <data name="Island_PlayPause" xml:space="preserve">
+    <value>Oynat/Duraklat</value>
+  </data>
+  <data name="Island_Play" xml:space="preserve">
+    <value>Oynat</value>
+  </data>
+  <data name="Island_Pause" xml:space="preserve">
+    <value>Duraklat</value>
+  </data>
+  <data name="Island_Delete" xml:space="preserve">
+    <value>Sil</value>
+  </data>
+  <data name="Island_RemoveFromList" xml:space="preserve">
+    <value>Listeden kaldır</value>
+  </data>
+  <data name="Island_ShelfEmpty" xml:space="preserve">
+    <value>Bırakılan dosya kayıtları adlarıyla burada kalır — bir çipe basılı tutup klasöre sürükleyin.</value>
+  </data>
+  <data name="Island_ShelfClearTooltip" xml:space="preserve">
+    <value>Raf listesini temizler; %AppData%\WharfBar\Drop altındaki kopyaları da siler (onay ister).</value>
+  </data>
+  <data name="Island_ShelfClear" xml:space="preserve">
+    <value>Rafı boşalt</value>
+  </data>
+  <data name="Island_ShelfClearConfirmMessage" xml:space="preserve">
+    <value>Raf listesi temizlenecek; %AppData%\WharfBar\Drop altındaki kopyalar da silinecek. Devam edilsin mi?</value>
+  </data>
+  <data name="Island_ShelfDragAll" xml:space="preserve">
+    <value>Tümünü dışarı sürükle</value>
+  </data>
+  <data name="Island_ShelfDragAllTooltip" xml:space="preserve">
+    <value>Basılı tutup bir klasöre sürükleyin</value>
+  </data>
+  <data name="Island_MenuOpenFileLocation" xml:space="preserve">
+    <value>Dosya konumunu aç</value>
+  </data>
+  <data name="Island_MenuCopyPath" xml:space="preserve">
+    <value>Yolu kopyala</value>
+  </data>
+  <data name="Island_MenuCopyFile" xml:space="preserve">
+    <value>Dosyayı kopyala</value>
+  </data>
+  <data name="Island_MenuOpenWith" xml:space="preserve">
+    <value>Uygulamayla aç</value>
+  </data>
+  <data name="Island_ColorPickTooltip" xml:space="preserve">
+    <value>İmlecin altındaki ekran rengini örnekler; HEX panoya yazılır (iptal için Esc).</value>
+  </data>
+  <data name="Island_ColorPick" xml:space="preserve">
+    <value>Ekrandan renk seç</value>
+  </data>
+  <data name="Island_ColorCopyTooltip" xml:space="preserve">
+    <value>Seçili rengin HEX kodunu panoya kopyalar.</value>
+  </data>
+  <data name="Island_ColorCopy" xml:space="preserve">
+    <value>Kopyala</value>
+  </data>
+  <data name="Island_ColorHint" xml:space="preserve">
+    <value>Ekran seçici tüm ekranı karartır: imlecin altındaki renge tıklayarak HEX olarak panoya kopyalayın; iptal için Esc'ye basın.</value>
+  </data>
+  <data name="Island_ColorNoSelection" xml:space="preserve">
+    <value>Henüz renk seçilmedi</value>
+  </data>
+  <data name="Island_ColorCopied" xml:space="preserve">
+    <value>Kopyalandı</value>
+  </data>
+  <data name="Island_ColorCopyFailed" xml:space="preserve">
+    <value>Kopyalanamadı</value>
+  </data>
+  <data name="Island_CameraToggleTooltip" xml:space="preserve">
+    <value>Kamera önizlemesini açar veya kapatır</value>
+  </data>
+  <data name="Island_CameraActive" xml:space="preserve">
+    <value>Etkin</value>
+  </data>
+  <data name="Island_CameraNoCamera" xml:space="preserve">
+    <value>Kamera yok</value>
+  </data>
+  <data name="Island_Microphone" xml:space="preserve">
+    <value>Mikrofon</value>
+  </data>
+  <data name="Island_MicActive" xml:space="preserve">
+    <value>Etkin</value>
+  </data>
+  <data name="Island_MicMuted" xml:space="preserve">
+    <value>Sessiz</value>
+  </data>
+  <data name="Island_MicUnknown" xml:space="preserve">
+    <value>Bilinmiyor</value>
+  </data>
+  <data name="Island_PrompterPlaceholder" xml:space="preserve">
+    <value>Metin yazın, panodan yapıştırın veya bir .txt yükleyin…</value>
+  </data>
+  <data name="Island_PrompterSpeedTooltip" xml:space="preserve">
+    <value>Okuma hızı</value>
+  </data>
+  <data name="Island_PrompterResetTooltip" xml:space="preserve">
+    <value>Kaydırmayı baştan başlatır; metin korunur.</value>
+  </data>
+  <data name="Island_PrompterReset" xml:space="preserve">
+    <value>Başa dön</value>
+  </data>
+  <data name="Island_PrompterLoadTooltip" xml:space="preserve">
+    <value>Bir metin dosyası (.txt) yükle</value>
+  </data>
+  <data name="Island_PrompterPaste" xml:space="preserve">
+    <value>Panodan yapıştır</value>
+  </data>
+  <data name="Island_PrompterPasteTooltip" xml:space="preserve">
+    <value>Adanın geçmişindeki en son kopyalanan metni düzenleyiciye alır</value>
+  </data>
+  <data name="Island_PrompterNothingToScroll" xml:space="preserve">
+    <value>Kaydırılacak bir şey yok; düzenleyiciye sığmayan daha uzun bir metin gerekli.</value>
+  </data>
+  <data name="Island_PrompterAtBottom" xml:space="preserve">
+    <value>Kaydırma en altta; baştan başlamak için Başa dön'ü kullanın.</value>
+  </data>
+  <data name="Island_PrompterFileFilter" xml:space="preserve">
+    <value>Metin dosyası (*.txt)|*.txt</value>
+  </data>
+  <data name="WallpaperGallery_Choose" xml:space="preserve">
+    <value>Duvar kağıdı seç</value>
+  </data>
+  <data name="WallpaperGallery_NoWallpapers" xml:space="preserve">
+    <value>Duvar kağıdı yok. Klasöre görsel ekleyebilirsiniz.</value>
+  </data>
+  <data name="WallpaperGallery_UserSection" xml:space="preserve">
+    <value>Sizinkiler</value>
+  </data>
+  <data name="Dock_FolderFirstItems" xml:space="preserve">
+    <value>İlk {0} öğe</value>
+  </data>
+  <data name="Dock_FolderEmpty" xml:space="preserve">
+    <value>Klasör boş</value>
+  </data>
+  <data name="Dock_OpenInExplorer" xml:space="preserve">
+    <value>Gezginde aç</value>
+  </data>
+  <data name="TopBar_WharfBeing" xml:space="preserve">
+    <value>WharfBeing ekran süresi</value>
+  </data>
+  <data name="TopBarItem_WharfBeing" xml:space="preserve">
+    <value>WharfBeing</value>
+  </data>
+  <data name="WharfBeing_Title" xml:space="preserve">
+    <value>WharfBeing</value>
+  </data>
+  <data name="WharfBeing_Tooltip" xml:space="preserve">
+    <value>WharfBeing · bugün {0}</value>
+  </data>
+  <data name="WharfBeing_Tooltip_Stale" xml:space="preserve">
+    <value>WharfBeing özeti güncel değil.</value>
+  </data>
+  <data name="WharfBeing_Tooltip_StaleNotRunning" xml:space="preserve">
+    <value>WharfBeing çalışmıyor olabilir; özet güncel değil.</value>
+  </data>
+  <data name="WharfBeing_Today" xml:space="preserve">
+    <value>Bugün</value>
+  </data>
+  <data name="WharfBeing_GoalFormat" xml:space="preserve">
+    <value>Hedef: {0}</value>
+  </data>
+  <data name="WharfBeing_Focus" xml:space="preserve">
+    <value>Bugünkü odak</value>
+  </data>
+  <data name="WharfBeing_FocusMinutesFormat" xml:space="preserve">
+    <value>{0} dk</value>
+  </data>
+  <data name="WharfBeing_LimitHits" xml:space="preserve">
+    <value>Limit aşımları</value>
+  </data>
+  <data name="WharfBeing_TopApps" xml:space="preserve">
+    <value>En çok kullanılanlar</value>
+  </data>
+  <data name="WharfBeing_NoTopApps" xml:space="preserve">
+    <value>Henüz uygulama verisi yok</value>
+  </data>
+  <data name="WharfBeing_NoData" xml:space="preserve">
+    <value>Henüz WharfBeing özeti yok</value>
+  </data>
+  <data name="WharfBeing_Status_Running" xml:space="preserve">
+    <value>WharfBeing çalışıyor</value>
+  </data>
+  <data name="WharfBeing_Status_Stale" xml:space="preserve">
+    <value>WharfBeing güncel değil</value>
+  </data>
+  <data name="WharfBeing_Status_Closed" xml:space="preserve">
+    <value>WharfBeing kapalı</value>
+  </data>
+  <data name="WharfBeing_Status_TrackingOff" xml:space="preserve">
+    <value>İzleme kapalı</value>
+  </data>
+  <data name="WharfBeing_Open" xml:space="preserve">
+    <value>WharfBeing'i aç</value>
+  </data>
+  <data name="WharfBeing_Refresh" xml:space="preserve">
+    <value>Yenile</value>
+  </data>
+  <data name="WharfBeing_LaunchUnavailable" xml:space="preserve">
+    <value>WharfBeing bulunamadı. Yürütülebilir dosyayı Ayarlar → Üst çubuk bölümünden seçin.</value>
+  </data>
+  <data name="WharfBeing_HourShort" xml:space="preserve">
+    <value>s</value>
+  </data>
+  <data name="WharfBeing_MinuteShort" xml:space="preserve">
+    <value>dk</value>
+  </data>
+  <data name="TopBarPage_WharfBeingSection" xml:space="preserve">
+    <value>WharfBeing</value>
+  </data>
+  <data name="TopBarPage_WharfBeingDescription" xml:space="preserve">
+    <value>WharfBeing dijital denge özetini okur ve bugünkü ekran süresini çubukta gösterir.</value>
+  </data>
+  <data name="WharfBeing_PathLabel" xml:space="preserve">
+    <value>Yürütülebilir dosya</value>
+  </data>
+  <data name="WharfBeing_PathPlaceholder" xml:space="preserve">
+    <value>Yol seçilmedi</value>
+  </data>
+  <data name="WharfBeing_Browse" xml:space="preserve">
+    <value>Gözat…</value>
+  </data>
+  <data name="WharfBeing_Start" xml:space="preserve">
+    <value>WharfBeing'i başlat</value>
+  </data>
+  <data name="WharfBeing_StartUnavailable" xml:space="preserve">
+    <value>Önce WharfBeing.exe dosyasını seçin.</value>
+  </data>
+  <data name="WharfBeing_PathDialogTitle" xml:space="preserve">
+    <value>WharfBeing.exe dosyasını seç</value>
+  </data>
+  <data name="WharfBeing_FileFilter" xml:space="preserve">
+    <value>WharfBeing (WharfBeing.exe)|WharfBeing.exe|Uygulamalar (*.exe)|*.exe</value>
+  </data>
+  <data name="WharfBeing_IslandNoData" xml:space="preserve">
+    <value>WharfBeing henüz veri yayınlamadı</value>
+  </data>
+  <data name="WharfBeing_AutoStart" xml:space="preserve">
+    <value>WharfBar ile başlat</value>
+  </data>
+  <data name="WharfBeing_AutoStartDescription" xml:space="preserve">
+    <value>WharfBar başladığında WharfBeing'i arka planda başlatır. WharfBar kapandığında çalışmaya devam eder.</value>
+  </data>
+  <data name="IslandPage_WharfBeingSection" xml:space="preserve">
+    <value>WharfBeing</value>
+  </data>
+  <data name="IslandPage_WharfBeingTabTitle" xml:space="preserve">
+    <value>Ada'da WharfBeing sekmesi</value>
+  </data>
+  <data name="IslandPage_WharfBeingTabDescription" xml:space="preserve">
+    <value>Ada panelinde bugünkü ekran süresini ve hedef ilerlemesini gösterir.</value>
   </data>
 </root>

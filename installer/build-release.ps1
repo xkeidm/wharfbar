@@ -4,9 +4,10 @@
     checksums.
 
 .DESCRIPTION
-    One script for both a local release build and .github/workflows/release.yml. It publishes the
-    app self-contained for Windows x64 (single-file WharfBar.exe, no .NET install needed), stages
-    the portable zip, compiles installer/WharfBar.iss, and writes SHA256SUMS.txt.
+    One script for both a local release build and .github/workflows/release.yml. It publishes
+    WharfBar and the vendored WharfBeing tracker self-contained for Windows x64 (single-file
+    WharfBar.exe plus WharfBeing\WharfBeing.exe, no .NET install needed), stages the portable zip,
+    compiles installer/WharfBar.iss, and writes SHA256SUMS.txt.
 
     Requirements: Windows, the .NET SDK 8 or 9, and Inno Setup 6.3 or newer (ISCC.exe in its default
     install directory or on PATH).
@@ -110,11 +111,20 @@ if (-not $OutputRoot) {
     $OutputRoot = Join-Path $repoRoot 'artifacts\release'
 }
 
+# Inno resolves /DOutputDir relative to installer\WharfBar.iss while the zip/checksum paths resolve
+# relative to the PowerShell caller, so a caller-supplied relative root must be made absolute here or
+# the setup exe lands in installer\artifacts\... and the produced-file check below fails.
+if (-not [System.IO.Path]::IsPathRooted($OutputRoot)) {
+    $OutputRoot = Join-Path $repoRoot $OutputRoot
+}
+$OutputRoot = [System.IO.Path]::GetFullPath($OutputRoot)
+
 $versionInfo = Get-NormalizedVersion -Raw $Version
 $semVer = $versionInfo.SemVer
 $numericVersion = $versionInfo.Numeric
 
 $projectPath = Join-Path $repoRoot 'src\WharfBar\WharfBar.csproj'
+$beingProjectPath = Join-Path $repoRoot 'src\WharfBeing\WharfBeing.csproj'
 $publishDir = Join-Path $repoRoot "artifacts\publish\$RuntimeIdentifier"
 $stagingRoot = Join-Path $repoRoot 'artifacts\staging'
 $portableBaseName = "WharfBar-$semVer-$RuntimeIdentifier-portable"
@@ -134,9 +144,10 @@ foreach ($directory in @($OutputRoot, $stagingRoot, $publishDir)) {
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
 }
 
-# --- Publish: self-contained single-file exe; Wallpapers\ stays a content folder next to it. ---
-$publishArgs = @(
-    'publish', $projectPath,
+# --- Publish: self-contained single-file exes; content folders (Wallpapers\ for WharfBar,
+#     WharfBeing\ for the tracker) stay next to their exe. Shared flags are built once so both
+#     apps ship with the same runtime/trim settings and the tag version. ---
+$publishCommonArgs = @(
     '-c', 'Release',
     '-r', $RuntimeIdentifier,
     '--self-contained', 'true',
@@ -148,9 +159,10 @@ $publishArgs = @(
     "-p:InformationalVersion=$semVer",
     # Keep the version resources (and therefore About and the exe properties) exactly at the tag
     # instead of appending "+<git sha>" build metadata.
-    '-p:IncludeSourceRevisionInInformationalVersion=false',
-    '-o', $publishDir
+    '-p:IncludeSourceRevisionInInformationalVersion=false'
 )
+
+$publishArgs = @('publish', $projectPath) + $publishCommonArgs + @('-o', $publishDir)
 
 Write-Host "dotnet $($publishArgs -join ' ')"
 & dotnet @publishArgs
@@ -163,12 +175,48 @@ if (-not (Test-Path -LiteralPath $appExe)) {
     throw "Publish did not produce $appExe."
 }
 
+# --- WharfBeing: the vendored tracker app. It is published into its own folder beside
+#     WharfBar.exe, which is the layout the shell resolves both in the dev run
+#     (%LOCALAPPDATA%\WharfBar\run\WharfBeing\WharfBeing.exe) and when installed
+#     ({app}\WharfBeing\WharfBeing.exe). Publishing into the subfolder cannot overwrite any
+#     WharfBar file; the recursive copy/glob below carries the folder into both assets. ---
+$beingPublishDir = Join-Path $publishDir 'WharfBeing'
+$beingPublishArgs = @('publish', $beingProjectPath) + $publishCommonArgs + @('-o', $beingPublishDir)
+
+Write-Host "dotnet $($beingPublishArgs -join ' ')"
+& dotnet @beingPublishArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish of WharfBeing failed with exit code $LASTEXITCODE."
+}
+
+$beingExe = Join-Path $beingPublishDir 'WharfBeing.exe'
+if (-not (Test-Path -LiteralPath $beingExe)) {
+    throw "Publish did not produce $beingExe."
+}
+
 # The MIT licence ships with the binaries, in the installer payload and in the portable zip alike.
 Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination $publishDir -Force
 
-# --- Portable zip: exe + bundled Wallpapers + LICENSE, extract-and-run, no installer. ---
+# --- Download-size guard: bundled wallpapers are stored, not compressed, by the installer. ---
+$wallpaperDir = Join-Path $publishDir 'Wallpapers'
+if (Test-Path -LiteralPath $wallpaperDir) {
+    $wallpaperMb = (Get-ChildItem -LiteralPath $wallpaperDir -Recurse -File |
+        Measure-Object -Property Length -Sum).Sum / 1MB
+    Write-Host ('Bundled wallpapers: {0:N1} MB' -f $wallpaperMb)
+    if ($wallpaperMb -gt 10) {
+        Write-Warning ('Bundled wallpapers are {0:N1} MB (budget ~7 MB): re-encode them before ' +
+            'releasing, see src\WharfBar\Wallpapers\README.md.' -f $wallpaperMb)
+    }
+}
+
+# --- Portable zip: both exes + bundled Wallpapers + LICENSE, extract-and-run, no installer. ---
 New-Item -ItemType Directory -Path $portableStage -Force | Out-Null
 Copy-Item -Path (Join-Path $publishDir '*') -Destination $portableStage -Recurse -Force
+
+$stagedBeingExe = Join-Path (Join-Path $portableStage 'WharfBeing') 'WharfBeing.exe'
+if (-not (Test-Path -LiteralPath $stagedBeingExe)) {
+    throw "Portable staging is missing $stagedBeingExe."
+}
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory(

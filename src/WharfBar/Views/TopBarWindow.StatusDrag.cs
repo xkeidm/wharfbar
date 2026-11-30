@@ -212,7 +212,13 @@ public partial class TopBarWindow
 
         if (_statusDragElement is not null)
         {
-            _statusDragElement.Opacity = 1;
+            // A stale WharfBeing slot is normally dimmed; the drag dims every slot, so restore the
+            // state instead of blindly resetting to 1 (the snapshot may not change again until the
+            // data does). Every other slot is undimmed at rest.
+            _statusDragElement.Opacity = ReferenceEquals(_statusDragElement, WharfBeingButton)
+                && _engine.WharfBeing.Snapshot.IsStale
+                ? WharfBeingStaleOpacity
+                : 1;
             _statusDragElement = null;
         }
 

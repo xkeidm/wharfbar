@@ -38,6 +38,7 @@ Opens from: top bar logo → `WharfBar Settings` (or the tray menu). WPF-UI
 - **Wallpaper — transition effect** — ComboBox: Off / Fade / Blur + fade (config `island.wallpaperTransition`: `off` / `fade` / `blurFade`; default **`blurFade`**; unknown → `blurFade`). Primary monitor only: when not `off`, overlay crossfades the previous wallpaper out under WorkerW, then SPI applies the new image when the fade completes (instant SPI when off or overlay skipped).
 - **Follow Windows animation** — toggle (config `island.wallpaperRespectSystemAnimation`, default **`true`**). When on, no overlay if `SystemParameters.ClientAreaAnimation` is false; the ComboBox is disabled and a short note explains why. Unchecking re-enables the effect regardless of Windows Accessibility → animation effects.
 - **Match accent to wallpaper** (`Island_WallpaperAccent_*`) — toggle (config `island.wallpaperAccent`, default **`true`**). After a successful wallpaper apply from the island hub, WharfBar refreshes its accent (and dock logo tile) from the image’s dominant color; Windows accent is updated best-effort via HKCU (undocumented keys). Does not change wallpaper apply (SPI-only) or exit restore behavior.
+- **Island WharfBeing tab** (`island.wharfBeingTab`, default **`true`**) — shows/hides the hub's `Denge` tab (today's screen time, goal, top apps); the body is described in [`topbar.md`](topbar.md).
 - Other Island cards (visibility, persistence, idle label, color mode, low battery, maintenance) unchanged — see [`topbar.md`](topbar.md) for hub/gallery behavior.
 
 ## Top bar (`TopBarPage`)
@@ -45,7 +46,7 @@ Opens from: top bar logo → `WharfBar Settings` (or the tray menu). WPF-UI
 - **Status item cards** — every item in the catalog (closed ones at the bottom, under the `Off` heading).
   A checkbox shows/hides; visible ones are reordered by dragging the `⋮⋮` grip.
   **`Show all`** turns on the missing ones (it does not disturb the saved order). **`Reset to default`**
-  returns to `DefaultOrder` (config `topBar.statusItems`)
+  returns to `DefaultOrder` (config `topBar.statusItems`). The vendored-WharfBeing card holds the tracker exe path (`topBar.wharfBeingPath`, Browse) and the **start with WharfBar** toggle (`topBar.wharfBeingAutoStart`, default on; the shell starts the tracker minimized) plus an Open/Start action. The `wharfBeing` status item itself is in the same catalogue (it hides without a valid summary)
 
 ## Plugins (`PluginsPage`)
 

@@ -392,7 +392,8 @@
                             Padding="12,8"
                             HorizontalContentAlignment="Left"
                             Click="OnOpenNetworkSettingsClick" />
-                    <Button Content="{x:Static res:Strings.Qs_WifiSettings}"
+                    <Button x:Name="WifiSettingsButton"
+                            Content="{x:Static res:Strings.Qs_WifiSettings}"
                             Margin="0,0,0,8"
                             Padding="12,8"
                             HorizontalContentAlignment="Left"

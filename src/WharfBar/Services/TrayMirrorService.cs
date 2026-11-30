@@ -1,10 +1,12 @@
 using System.Diagnostics;
+using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using WharfBar.Models;
 using WharfBar.Native;
 using System.Threading;
@@ -30,6 +32,20 @@ namespace WharfBar.Services;
 /// unparked. Only the gated state blip (<see cref="TrayStateBlipGate"/>) unparks it — there is no
 /// cursor-hopping hover reveal any more — and the icon pixel capture rides inside that blip.
 /// A read that comes back empty never clears a populated mirror (a stale icon beats a blank bar).
+/// Besides the bootstrap/retry/upkeep budget, bounded event-driven requests
+/// (<see cref="RequestRefresh"/>) refresh a populated mirror when tray state changes without the
+/// tooltip changing — a VPN connect/disconnect, a session unlock, a power resume, or the user
+/// pointing at an icon. They are coalesced into the next poll and rate-limited by the gate; a click
+/// and a theme change still never spend a blip.
+/// </para>
+/// <para>
+/// Two things must not cost one of those refreshes: the shell's desktop is never a "fullscreen app"
+/// that blocks a blip (it covers its monitor and is the foreground window whenever no app has focus,
+/// see <see cref="TrayFullscreenBlockPolicy"/>), and a hover that lands inside the user cooldown
+/// waits for the cooldown instead of being discarded (see <see cref="TrayStateBlipGate.UserRefreshMaxAge"/>).
+/// Without the first one a VPN toggle was dropped for the whole session — the 2026-11-27 Tailscale
+/// report — and without the second the pointer had to leave the icon and come back before it could
+/// ever be refreshed.
 /// </para>
 /// </summary>
 internal sealed class TrayMirrorService : IDisposable
@@ -105,6 +121,7 @@ internal sealed class TrayMirrorService : IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly TaskbarVisibilityService _taskbar;
     private readonly System.Threading.Timer _timer;
+    private readonly DateTime _startedUtc = DateTime.UtcNow;
     private Dispatcher? _staDispatcher;
     private ImageSource? _fallback;
     private IntPtr _lastToolbar;
@@ -141,6 +158,18 @@ internal sealed class TrayMirrorService : IDisposable
     private int _bootstrapBlips;
     private bool _stateBlipConfirmedEmpty;
     private DateTime _lastStateChange;
+
+    // Event-driven refresh intent: one pending request at a time, coalesced (a user-initiated
+    // hover upgrades a background event). It is consumed by the next poll that can spend a blip,
+    // and a request that ages out of its intent window is dropped instead of being replayed against
+    // a much newer tray state.
+    // _refreshRequestKind: 0 = none, 1 = background, 2 = user-initiated.
+    private int _refreshRequestKind;
+    private long _refreshRequestTicks;
+
+    // One diag line per request: a hover that lands inside the cooldown waits (see TryRefreshTray)
+    // and would otherwise log the same deferral every 4 s poll.
+    private volatile bool _refreshDeferredLogged;
 
     // A bootstrap that the blocked-window checks keep deferring must not stay deferred forever:
     // with the bar empty the mirror gets no icons at all (2026-11-10 field report on a
@@ -185,6 +214,92 @@ internal sealed class TrayMirrorService : IDisposable
             null,
             PollInterval,
             PollInterval);
+
+        // Event-driven freshness: a tray icon can change its pixels without changing its tooltip
+        // (the VPN connected/disconnected report), so a populated snapshot would otherwise stay
+        // stale for the whole session. These only queue a request; the gated blip decides.
+        NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
+        NetworkChange.NetworkAddressChanged += OnNetworkAvailabilityChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+    }
+
+    /// <summary>
+    /// Coalesced, bounded refresh request from outside the poll (network/session/power events and
+    /// the bar's pointer-enter hooks). The request only reaches the tray through the gated state
+    /// blip; the gate's cooldowns (≥60 s user-initiated, ≥5 min background) and the fullscreen
+    /// exclusion still apply, and one poll carries at most one request.
+    /// <para>
+    /// A user-initiated request upgrades a pending background one (the user is looking at the
+    /// icon right now). Call it from pointer-enter, never from a click: a click has its own
+    /// bounded repair blip and must not cause an extra work-area flip.
+    /// </para>
+    /// </summary>
+    internal void RequestRefresh(string reason, bool userInitiated)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        // Startup is the bootstrap's job; a network/session event during the first seconds would
+        // only add a second work-area flip right behind it (the desktop is still settling).
+        if (DateTime.UtcNow - _startedUtc < TrayStateBlipGate.StartupQuietPeriod)
+        {
+            TrayPeekDiagnostics.LogNote($"refresh dropped reason=startup-warmup source={reason}");
+            return;
+        }
+
+        // A pointer can enter an icon while its own click session is still replaying the gesture;
+        // that click already has a bounded repair blip and the extra flip must not interleave.
+        if (Volatile.Read(ref _clickBusy) != 0)
+        {
+            TrayPeekDiagnostics.LogNote($"refresh dropped reason=click-in-flight source={reason}");
+            return;
+        }
+
+        int wanted = userInitiated ? 2 : 1;
+        int current = Volatile.Read(ref _refreshRequestKind);
+        bool hadRequest = Interlocked.Read(ref _refreshRequestTicks) != 0;
+        if (current >= wanted)
+        {
+            // Already queued at the same or a higher priority: this event is coalesced into it.
+            if (hadRequest)
+            {
+                return;
+            }
+        }
+
+        Interlocked.Exchange(ref _refreshRequestKind, wanted);
+        Interlocked.Exchange(ref _refreshRequestTicks, DateTime.UtcNow.Ticks);
+        _refreshDeferredLogged = false;
+        if (!hadRequest)
+        {
+            TrayPeekDiagnostics.LogNote($"refresh requested reason={reason} user={userInitiated}");
+        }
+
+        QueuePoll();
+    }
+
+    private void OnNetworkAvailabilityChanged(object? sender, EventArgs e) =>
+        RequestRefresh("network-change", userInitiated: false);
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        // A lock/unlock can swap tray icons (VPN clients, IM apps) without a network event.
+        if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.SessionLogon)
+        {
+            RequestRefresh($"session-{e.Reason}", userInitiated: false);
+        }
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        // Resume rebuilds tray clients; the cached pixels may predate sleep.
+        if (e.Mode == PowerModes.Resume)
+        {
+            RequestRefresh("power-resume", userInitiated: false);
+        }
     }
 
     /// <summary>
@@ -266,8 +381,9 @@ internal sealed class TrayMirrorService : IDisposable
             RECT anchor = ToNativeRect(anchorRect);
             if (anchor.Width > 0 && TrayToolbar.TryGetItemScreenRect(toolbar, item.Index, out RECT button))
             {
-                // Snapshot before SendMessage: the owner may create the menu inside that call.
-                BeginReanchor(button, anchor);
+                // Snapshot before SendMessage: the owner may create the menu inside that call. The
+                // watch is armed (running) before the mouse message is posted.
+                _ = BeginReanchor(button, anchor);
             }
 
             TrayToolbar.ClickItem(toolbar, item.Index, kind);
@@ -309,8 +425,62 @@ internal sealed class TrayMirrorService : IDisposable
         }
 
         _disposed = true;
+        NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
+        NetworkChange.NetworkAddressChanged -= OnNetworkAvailabilityChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _timer.Dispose();
         _staDispatcher?.BeginInvokeShutdown(DispatcherPriority.Send);
+    }
+
+    /// <summary>
+    /// Next pending event-driven refresh (user-initiated wins), or
+    /// <see cref="TrayStateBlipReason.None"/>. A request older than its intent window is dropped:
+    /// a hover must not jump the desktop later, and a background request waiting behind e.g. a
+    /// fullscreen app must not replay against a much newer tray state.
+    /// </summary>
+    private TrayStateBlipReason TakeRefreshRequest(DateTime now)
+    {
+        int kind = Volatile.Read(ref _refreshRequestKind);
+        long ticks = Interlocked.Read(ref _refreshRequestTicks);
+        if (kind == 0 || ticks == 0)
+        {
+            return TrayStateBlipReason.None;
+        }
+
+        bool userInitiated = kind >= 2;
+        TimeSpan age = now - new DateTime(ticks, DateTimeKind.Utc);
+        if (TrayStateBlipGate.IsRefreshRequestStale(userInitiated, age))
+        {
+            ClearRefreshRequest();
+            TrayPeekDiagnostics.LogNote(
+                $"refresh request dropped reason=stale user={userInitiated} age={age.TotalSeconds:F0}s");
+            return TrayStateBlipReason.None;
+        }
+
+        return userInitiated ? TrayStateBlipReason.UserRefresh : TrayStateBlipReason.BackgroundRefresh;
+    }
+
+    private void ClearRefreshRequest()
+    {
+        Interlocked.Exchange(ref _refreshRequestKind, 0);
+        Interlocked.Exchange(ref _refreshRequestTicks, 0);
+    }
+
+    /// <summary>
+    /// Drops a queued <b>user</b> refresh whose moment has passed (a click started, or another
+    /// peek holds the tray). A background request keeps waiting inside its intent window — a VPN
+    /// state change must still land when the gate opens.
+    /// </summary>
+    private void DropPendingUserRefresh(string reason)
+    {
+        if (Volatile.Read(ref _refreshRequestKind) < 2)
+        {
+            return;
+        }
+
+        ClearRefreshRequest();
+        TrayPeekDiagnostics.LogNote($"user refresh dropped reason={reason}");
     }
 
     private void Poll()
@@ -420,9 +590,21 @@ internal sealed class TrayMirrorService : IDisposable
         // all mean "no fresh data" — hold the last good snapshot, never publish an empty one.
         buttons ??= [];
 
-        // Cached pixels for known keys; a new key gets one shared capture only if the tray is
-        // actually shown (the direct read only has buttons while it is — outside that PrintWindow
-        // would paint nothing), else a letter glyph that the next state blip replaces.
+        // A direct read means the tray is actually shown: it needs no state blip. A pending
+        // refresh request is still answered here — re-crop every button from one capture instead
+        // of flipping the work area for pixels we can take for free.
+        bool recaptureForRequest =
+            directHasButtons && TakeRefreshRequest(DateTime.UtcNow) != TrayStateBlipReason.None;
+        if (recaptureForRequest)
+        {
+            ClearRefreshRequest();
+            TrayPeekDiagnostics.LogNote("refresh request satisfied by the visible tray (capture, no blip)");
+        }
+
+        // Cached pixels for known keys; a new key (or a pending refresh) gets one shared capture
+        // only if the tray is actually shown (the direct read only has buttons while it is —
+        // outside that PrintWindow would paint nothing), else a letter glyph that the next state
+        // blip replaces.
         var items = new List<TrayMirrorItem>(buttons.Count);
         DateTime now = DateTime.UtcNow;
         TrayCaptureFrame? frame = null;
@@ -436,7 +618,8 @@ internal sealed class TrayMirrorService : IDisposable
             UiaTrayButton b = buttons[i];
             string key = keys[i];
             Rect rect = knownRects.GetValueOrDefault(key);
-            if (!_iconCache.TryGet(key, out ImageSource icon))
+            ImageSource icon;
+            if (recaptureForRequest || !_iconCache.TryGet(key, out icon))
             {
                 if (!frameTried)
                 {
@@ -521,6 +704,10 @@ internal sealed class TrayMirrorService : IDisposable
         outcome = TrayBlipOutcome.Skipped;
         if (Volatile.Read(ref _clickBusy) != 0)
         {
+            // The pointer may have entered an icon right before its click started (the hover
+            // request races the click). A user refresh must not jump the desktop after the menu
+            // opened; the click path already refreshes via its own bounded repair blip.
+            DropPendingUserRefresh("click-in-flight");
             return null;
         }
 
@@ -529,6 +716,7 @@ internal sealed class TrayMirrorService : IDisposable
         // A skipped refresh costs one cadence tick.
         if (!_peekGate.Wait(0))
         {
+            DropPendingUserRefresh("peek-gate-busy");
             return null;
         }
 
@@ -566,6 +754,11 @@ internal sealed class TrayMirrorService : IDisposable
 
             _fullscreenBlockedLogged = false;
 
+            // A coalesced event-driven request (network/VPN change, session unlock, power resume,
+            // pointer-enter) is a pending candidate for this poll. It only refreshes a populated
+            // mirror and only inside its cooldown; the bootstrap/retry budget is unaffected.
+            TrayStateBlipReason requested = TakeRefreshRequest(now);
+
             // ABM_SETSTATE(0) ↔ ABS_AUTOHIDE reserves and releases the taskbar strip, so every
             // maximized/snapped/bottom-touching window jumps twice. Gated hard (bootstrap of an
             // empty mirror, its bounded retries, or rare upkeep while the user is away). A blocked
@@ -577,19 +770,45 @@ internal sealed class TrayMirrorService : IDisposable
                 bootstrapAttempts: _bootstrapBlips,
                 trayConfirmedEmpty: _stateBlipConfirmedEmpty,
                 sinceLastStateChange: now - _lastStateChange,
-                userIdle: idle);
+                userIdle: idle,
+                requestedRefresh: requested);
             if (reason == TrayStateBlipReason.None)
             {
                 _bootstrapBlockedAt = default;
+                if (requested == TrayStateBlipReason.UserRefresh && !_refreshDeferredLogged)
+                {
+                    // The request keeps waiting inside its intent window instead of being thrown
+                    // away: a hover that lands while the previous blip is still cooling down (the
+                    // normal case right after a VPN toggle — a poll may have spent that blip seconds
+                    // ago) is then honored as soon as the cooldown allows, with the pointer still on
+                    // the icon. `TrayStateBlipGate.UserRefreshMaxAge` outlives the cooldown and drops
+                    // a request that never got its turn, so a hover can never jump the desktop long
+                    // after the user moved on.
+                    _refreshDeferredLogged = true;
+                    TrayPeekDiagnostics.LogNote(
+                        $"user refresh deferred reason=cooldown since={(now - _lastStateChange).TotalSeconds:F0}s " +
+                        $"maxAge={TrayStateBlipGate.RefreshRequestMaxAge(userInitiated: true).TotalSeconds:F0}s");
+                }
+
                 return null;
             }
 
-            bool allAffected = TrayStateBlipGate.ChecksAllAffectedWindows(reason, _bootstrapBlips);
-            string blocker = allAffected
-                ? (TrayAutoHideReveal.HasWindowAffectedByWorkAreaChange(ReservedStripPx)
-                    ? "affected window on primary"
-                    : string.Empty)
-                : FindMaximizedWindowOnPrimary() ?? string.Empty;
+            // Event-driven refreshes skip the maximized/affected-window deferral on purpose: it is
+            // the common desktop state, and deferring behind it would reintroduce the stale-icon
+            // bug these requests exist to fix. Their cooldown is the bound instead; the fullscreen
+            // exclusion above still applies to every blip.
+            bool eventRefresh = TrayStateBlipGate.IsEventRefresh(reason);
+            string blocker = string.Empty;
+            if (!eventRefresh)
+            {
+                bool allAffected = TrayStateBlipGate.ChecksAllAffectedWindows(reason, _bootstrapBlips);
+                blocker = allAffected
+                    ? (TrayAutoHideReveal.HasWindowAffectedByWorkAreaChange(ReservedStripPx)
+                        ? "affected window on primary"
+                        : string.Empty)
+                    : FindMaximizedWindowOnPrimary() ?? string.Empty;
+            }
+
             if (blocker.Length > 0)
             {
                 if (_bootstrapBlockedAt == default)
@@ -612,6 +831,10 @@ internal sealed class TrayMirrorService : IDisposable
                     $"reason={reason} attempt={_bootstrapBlips} ({blocker})");
             }
 
+            // The read that follows answers whatever request was pending, even if it comes back
+            // unverified: the work-area flip has been spent, so repeating the request would flap
+            // again without new information.
+            ClearRefreshRequest();
             _bootstrapBlockedAt = default;
             _lastStateChange = now;
             _bootstrapBlips++;
@@ -636,21 +859,24 @@ internal sealed class TrayMirrorService : IDisposable
 
     /// <summary>
     /// True when the foreground window is a real fullscreen app covering the <b>primary</b>
-    /// monitor. Maximized frames are excluded: DWM stretches them a few pixels past the monitor
-    /// and they are <c>IsZoomed</c>, so they must not be mistaken for fullscreen. The monitor is
-    /// the primary one on purpose: the state blip reflows the primary work area only, so a
-    /// fullscreen app on a secondary monitor must not block the read (2026-11-10 field report:
-    /// the old code measured the foreground window's own monitor, so a fullscreen app on
-    /// monitor 2 blocked the primary tray permanently and silently). <paramref name="window"/> is
-    /// a short class/title description for the diag log.
+    /// monitor (<see cref="TrayFullscreenBlockPolicy"/> holds the decision). The shell's desktop is
+    /// never one: it covers its monitor and is the foreground window whenever no app has focus, so
+    /// counting it as fullscreen silently dropped every event-driven refresh (2026-11-27 field
+    /// report: a disabled Tailscale connection kept its "Connected" icon because the log repeated
+    /// <c>state-blip skipped: fullscreen foreground on primary (class='Progman' …)</c>). The monitor
+    /// is the primary one on purpose: the state blip reflows the primary work area only, so a
+    /// fullscreen app on a secondary monitor must not block the read (2026-11-10 field report: the
+    /// old code measured the foreground window's own monitor, so a fullscreen app on monitor 2
+    /// blocked the primary tray permanently and silently). <paramref name="window"/> is a short
+    /// class/title description for the diag log.
     /// </summary>
     private static bool TryGetFullscreenForegroundOnPrimary(out string window)
     {
         window = string.Empty;
         IntPtr foreground = NativeMethods.GetForegroundWindow();
         if (foreground == IntPtr.Zero
-            || NativeMethods.IsIconic(foreground)
-            || NativeMethods.IsZoomed(foreground)
+            || foreground == NativeMethods.GetDesktopWindow()
+            || foreground == NativeMethods.GetShellWindow()
             || !NativeMethods.GetWindowRect(foreground, out RECT bounds))
         {
             return false;
@@ -672,13 +898,11 @@ internal sealed class TrayMirrorService : IDisposable
             return false;
         }
 
-        const int tolerance = 2;
-        RECT screen = info.rcMonitor;
-        bool fullscreen = bounds.Left <= screen.Left + tolerance
-            && bounds.Top <= screen.Top + tolerance
-            && bounds.Right >= screen.Right - tolerance
-            && bounds.Bottom >= screen.Bottom - tolerance;
-        if (!fullscreen)
+        if (!TrayFullscreenBlockPolicy.BlocksStateBlip(
+                TrayFullscreenBlockPolicy.IsShellDesktop(ClassNameOf(foreground)),
+                iconic: NativeMethods.IsIconic(foreground),
+                zoomed: NativeMethods.IsZoomed(foreground),
+                TrayFullscreenBlockPolicy.CoversMonitor(bounds, info.rcMonitor)))
         {
             return false;
         }
@@ -690,8 +914,6 @@ internal sealed class TrayMirrorService : IDisposable
     /// <summary><c>class='…' title='…'</c> for the diag log (bounded, best effort).</summary>
     private static string DescribeWindow(IntPtr hwnd)
     {
-        var cls = new System.Text.StringBuilder(256);
-        _ = NativeMethods.GetClassName(hwnd, cls, cls.Capacity);
         var title = new System.Text.StringBuilder(256);
         _ = NativeMethods.GetWindowText(hwnd, title, title.Capacity);
         // One diag line per attempt: a title with a line break must not split it.
@@ -701,7 +923,14 @@ internal sealed class TrayMirrorService : IDisposable
             text = text[..80];
         }
 
-        return $"class='{cls}' title='{text}'";
+        return $"class='{ClassNameOf(hwnd)}' title='{text}'";
+    }
+
+    /// <summary>Window class name of <paramref name="hwnd"/>, or <c>''</c> when the call fails.</summary>
+    private static string ClassNameOf(IntPtr hwnd)
+    {
+        var cls = new System.Text.StringBuilder(256);
+        return NativeMethods.GetClassName(hwnd, cls, cls.Capacity) > 0 ? cls.ToString() : string.Empty;
     }
 
     /// <summary>
@@ -1162,60 +1391,78 @@ internal sealed class TrayMirrorService : IDisposable
             ? item.ScreenRect
             : TrayUiaReader.GetScreenRect(element);
         RECT anchor = ToNativeRect(anchorRect);
-        Task<bool>? reanchor = buttonRect.Width > 0 && anchor.Width > 0
+        TrayReanchorWatch? reanchor = buttonRect.Width > 0 && anchor.Width > 0
             ? BeginReanchor(ToNativeRect(buttonRect), anchor)
             : null;
 
-        switch (TrayUiaGestures.For(kind))
+        bool accepted = false;
+        try
         {
-            case TrayUiaGesture.FocusMenuKey:
-                // The clip is armed inside the focus+menu-key sequence: the tray button's focus
-                // change releases any earlier clip, and the owner warps the pointer right after
-                // the key.
-                if (!TrayUiaReader.TryOpenContextMenu(element, out stale, pointer is null ? null : pointer.ArmClip))
-                {
-                    return false;
-                }
+            switch (TrayUiaGestures.For(kind))
+            {
+                case TrayUiaGesture.FocusMenuKey:
+                    // The clip is armed inside the focus+menu-key sequence: the tray button's focus
+                    // change releases any earlier clip, and the owner warps the pointer right after
+                    // the key.
+                    if (!TrayUiaReader.TryOpenContextMenu(element, out stale, pointer is null ? null : pointer.ArmClip))
+                    {
+                        return false;
+                    }
 
-                // Owners that only answer Shift+F10 (measured: NVIDIA's tray button) show no popup
-                // for the Menu key. Give the watcher a moment, then try the other keyboard gesture.
-                if (!WaitForReanchor(reanchor, ClickReanchorWaitMs))
-                {
-                    pointer?.ArmClip();
-                    SendInputKeys.TrySendShiftF10();
+                    // Owners that only answer Shift+F10 (measured: NVIDIA's tray button) show no popup
+                    // for the Menu key. Give the (already armed) watcher a moment, then try the other
+                    // keyboard gesture; the same watch covers the popup it opens.
+                    if (!WaitForReanchor(reanchor, ClickReanchorWaitMs))
+                    {
+                        pointer?.ArmClip();
+                        SendInputKeys.TrySendShiftF10();
+                        WaitForReanchor(reanchor, ClickReanchorWaitMs);
+                    }
+
+                    accepted = true;
+                    return true;
+
+                case TrayUiaGesture.InvokeTwice:
+                    if (!TrayUiaReader.TryInvoke(element, out stale))
+                    {
+                        return false;
+                    }
+
+                    Thread.Sleep(DoubleClickGapMs);
+                    TrayUiaReader.TryInvoke(element, out _);
                     WaitForReanchor(reanchor, ClickReanchorWaitMs);
-                }
+                    accepted = true;
+                    return true;
 
-                return true;
+                default:
+                    if (!TrayUiaReader.TryInvoke(element, out stale))
+                    {
+                        return false;
+                    }
 
-            case TrayUiaGesture.InvokeTwice:
-                if (!TrayUiaReader.TryInvoke(element, out stale))
-                {
-                    return false;
-                }
-
-                Thread.Sleep(DoubleClickGapMs);
-                TrayUiaReader.TryInvoke(element, out _);
-                WaitForReanchor(reanchor, ClickReanchorWaitMs);
-                return true;
-
-            default:
-                if (!TrayUiaReader.TryInvoke(element, out stale))
-                {
-                    return false;
-                }
-
-                WaitForReanchor(reanchor, ClickReanchorWaitMs);
-                return true;
+                    WaitForReanchor(reanchor, ClickReanchorWaitMs);
+                    accepted = true;
+                    return true;
+            }
+        }
+        finally
+        {
+            // A refused gesture has no popup to anchor: stop the watch instead of leaving it to
+            // grab an unrelated window. On success it keeps running for its own bounded follow-up
+            // window (late popups / an owner that re-positions its flyout).
+            if (!accepted)
+            {
+                reanchor?.Cancel();
+            }
         }
     }
 
     /// <summary>
-    /// Waits a bounded time for the popup watcher to find and move a popup. False when it has
-    /// already finished without a candidate (so the caller may retry the gesture); true when it
-    /// found one or is still watching (it keeps running for its own timeout).
+    /// Waits a bounded time for the armed watch to move its first popup. False when it has already
+    /// finished without a candidate (so the caller may retry the gesture); true when it moved one
+    /// or is still watching (it keeps running for its own bounded follow-up window).
     /// </summary>
-    private static bool WaitForReanchor(Task<bool>? reanchor, int timeoutMs)
+    private static bool WaitForReanchor(TrayReanchorWatch? reanchor, int timeoutMs)
     {
         if (reanchor is null)
         {
@@ -1224,7 +1471,7 @@ internal sealed class TrayMirrorService : IDisposable
 
         try
         {
-            return reanchor.Wait(timeoutMs) ? reanchor.Result : true;
+            return reanchor.WaitForDiscovery(timeoutMs);
         }
         catch (Exception ex) when (ex is AggregateException or ObjectDisposedException)
         {
@@ -1372,19 +1619,21 @@ internal sealed class TrayMirrorService : IDisposable
     };
 
     /// <summary>
-    /// Starts the popup watch with a snapshot taken now. The caller must invoke this before
-    /// the synthetic click. Matching stays geometric (button zone + <c>#32768</c>); 25H2 XAML
-    /// tray buttons all report explorer's pid, so pid cannot pick the menu.
+    /// Arms the popup watch with a snapshot taken now. The caller must invoke this before the
+    /// synthetic click: the watch claims its discovery slot synchronously and the call only returns
+    /// once its loop is running, so a popup created inside the gesture is already a "new" window.
+    /// Matching stays geometric (button zone + <c>#32768</c>); 25H2 XAML tray buttons all report
+    /// explorer's pid, so pid cannot pick the menu.
     /// </summary>
-    private static Task<bool> BeginReanchor(RECT buttonRect, RECT anchor)
+    private static TrayReanchorWatch? BeginReanchor(RECT buttonRect, RECT anchor)
     {
         if (buttonRect.Width <= 0 || anchor.Width <= 0)
         {
-            return Task.FromResult(false);
+            return null;
         }
 
         HashSet<IntPtr> snapshot = TrayMenuReanchor.CaptureVisibleWindows();
-        return Task.Run(() => TrayMenuReanchor.TryReanchor(buttonRect, anchor, snapshot, TrayMenuReanchor.WatchTimeoutMs));
+        return TrayMenuReanchor.Arm(buttonRect, anchor, snapshot);
     }
 
     /// <summary>

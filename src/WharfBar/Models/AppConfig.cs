@@ -231,8 +231,9 @@ internal sealed class TopBarConfig
     /// Missing JSON → 0 (pre-<c>controlCenter</c>); current = <see cref="CurrentStatusCatalogVersion"/>.
     /// v6 (2026-11-12): the default status order became the Windows-like corner order with volume
     /// and brightness on; an untouched legacy default is migrated once.
+    /// v7 (2026-11-26): the WharfBeing screen-time indicator joins the catalog after <c>network</c>.
     /// </summary>
-    internal const int CurrentStatusCatalogVersion = 6;
+    internal const int CurrentStatusCatalogVersion = 7;
 
     /// <summary>
     /// Soft catalog revision. 0 = pre-controlCenter configs (migrated on load).
@@ -251,6 +252,37 @@ internal sealed class TopBarConfig
     /// stays <see cref="AppConfig.CurrentSchemaVersion"/> and <see cref="StatusItems"/> is not rewritten.
     /// </summary>
     public List<string> TrayOverflowIcons { get; set; } = [];
+
+    /// <summary>
+    /// Saved left→right order of the mirrored tray icons on the bar (<c>topBar.trayOrder</c>).
+    /// Empty means "live tray order". Known keys are applied in this order, keys the tray no longer
+    /// exposes are ignored, and unknown keys are appended in live tray order; keys parked in
+    /// <see cref="TrayOverflowIcons"/> are excluded. Keys are the stable tooltip-name keys of
+    /// <c>TrayMirrorOrder.UniqueKeys</c>; an index-suffixed unnamed key is best-effort only (its
+    /// suffix follows the tray position, so it does not survive an unrelated icon appearing).
+    /// Soft field: no <see cref="AppConfig.CurrentSchemaVersion"/> bump.
+    /// </summary>
+    public List<string> TrayOrder { get; set; } = [];
+
+    /// <summary>
+    /// Full path to the WharfBeing executable used by the status item's "Open WharfBeing" action
+    /// (<c>topBar.wharfBeingPath</c>). Empty means "search the default install locations"
+    /// (<c>%LOCALAPPDATA%\WharfBeing</c>, <c>%LOCALAPPDATA%\Programs\WharfBeing</c>,
+    /// <c>%ProgramFiles%\WharfBeing</c>, <c>%ProgramFiles(x86)%\WharfBeing</c>). The summary file
+    /// itself is always read from <c>%LOCALAPPDATA%\WharfBeing\summary.json</c>.
+    /// Soft field: no <see cref="AppConfig.CurrentSchemaVersion"/> bump.
+    /// </summary>
+    public string WharfBeingPath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Start the co-located WharfBeing tracker in the background when WharfBar starts
+    /// (<c>topBar.wharfBeingAutoStart</c>, default on). WharfBeing is an independent tracker:
+    /// WharfBar never stops it on exit. Soft field: no <see cref="AppConfig.CurrentSchemaVersion"/> bump.
+    /// </summary>
+    public bool WharfBeingAutoStart { get; set; } = DefaultWharfBeingAutoStart;
+
+    /// <summary>Default of <see cref="WharfBeingAutoStart"/>: a shell that ships the app starts it.</summary>
+    internal const bool DefaultWharfBeingAutoStart = true;
 
     /// <summary><c>mica</c>, <c>transparent</c>, or <c>tint</c>.</summary>
     public string BackgroundMode { get; set; } = TopBarBackgroundModes.Mica;
@@ -391,6 +423,7 @@ internal sealed class IslandConfig
     internal const string HubTabPrompter = "prompter";
     internal const string HubTabCamera = "camera";
     internal const string HubTabColorPicker = "colorpicker";
+    internal const string HubTabBeing = "being";
     internal const string DefaultHubTab = HubTabClipboard;
 
     /// <summary>Widget shelf tab defaults to visible; mounts in a later phase.</summary>
@@ -404,6 +437,9 @@ internal sealed class IslandConfig
 
     /// <summary>Camera tab defaults to visible; mounts in a later phase.</summary>
     internal const bool DefaultCameraTab = true;
+
+    /// <summary>WharfBeing (digital wellbeing) tab of the island hub; visible by default.</summary>
+    internal const bool DefaultWharfBeingTab = true;
 
     internal const string TransitionOff = "off";
 
@@ -463,7 +499,7 @@ internal sealed class IslandConfig
 
     /// <summary>
     /// Last island hub page: <c>clipboard</c> (default), <c>wallpaper</c>, <c>music</c>,
-    /// <c>shelf</c>, <c>prompter</c>, <c>camera</c> or <c>colorpicker</c>.
+    /// <c>shelf</c>, <c>prompter</c>, <c>camera</c>, <c>colorpicker</c> or <c>being</c>.
     /// Soft field — <see cref="AppConfig.CurrentSchemaVersion"/> does not change.
     /// </summary>
     public string HubTab { get; set; } = DefaultHubTab;
@@ -491,6 +527,13 @@ internal sealed class IslandConfig
     /// Soft field — <see cref="AppConfig.CurrentSchemaVersion"/> does not change.
     /// </summary>
     public bool CameraTab { get; set; } = DefaultCameraTab;
+
+    /// <summary>
+    /// WharfBeing (digital wellbeing) tab of the island hub. Visible by default; it reads the
+    /// read-only <c>summary.json</c> bridge and offers Open/Refresh actions. Soft field —
+    /// <see cref="AppConfig.CurrentSchemaVersion"/> does not change.
+    /// </summary>
+    public bool WharfBeingTab { get; set; } = DefaultWharfBeingTab;
 
     /// <summary>
     /// Wallpaper change animation: <c>off</c>, <c>fade</c>, or <c>blurFade</c> (default).

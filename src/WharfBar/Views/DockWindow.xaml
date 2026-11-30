@@ -42,10 +42,11 @@
                 Background="{DynamicResource AccentFillColorDefaultBrush}"
                 Visibility="Collapsed" />
 
-        <!-- One flyout for window previews and folder stacks. Not nested. Window cards are
-             WPF images, not DWM thumbnails: DwmRegisterThumbnail rejects a layered popup
-             and a child HWND as the destination (docs/04-gotchas.md). MaxWidth fits four
-             184 DIP cards with their 4 DIP margins plus the 8 DIP padding. -->
+        <!-- One flyout for the window card and folder stacks. Not nested. The window card is an
+             app header plus at most DockWindowPicker.MaxWindows titled rows (no screenshots: the
+             PrintWindow preview path is gone); a single-window app shows only the icon and name.
+             StaysOpen is switched from code: the click-opened list is light-dismissed, the hover
+             card is not. -->
         <Popup x:Name="SurfaceFlyout"
                StaysOpen="True"
                AllowsTransparency="True"
@@ -71,6 +72,23 @@
                     <ScaleTransform x:Name="MinimizeScale" ScaleX="1" ScaleY="1" />
                 </Image.RenderTransform>
             </Image>
+        </Popup>
+
+        <!-- Pointer-drag ghost: the tile's icon follows the cursor while the tile is reordered
+             with pointer tracking. It is never a hit target, so it cannot steal the mouse
+             capture the gesture runs on. -->
+        <Popup x:Name="DragGhost"
+               StaysOpen="True"
+               AllowsTransparency="True"
+               PopupAnimation="None"
+               Placement="Absolute">
+            <Image x:Name="DragGhostImage"
+                   Width="32"
+                   Height="32"
+                   Stretch="Uniform"
+                   Opacity="0.9"
+                   IsHitTestVisible="False"
+                   RenderOptions.BitmapScalingMode="HighQuality" />
         </Popup>
     </Grid>
 </Window>

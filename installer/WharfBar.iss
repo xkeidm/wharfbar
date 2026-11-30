@@ -65,7 +65,9 @@ OutputBaseFilename={#OutputBaseName}
 SetupIconFile=..\src\WharfBar\Assets\WharfBar.ico
 UninstallDisplayIcon={app}\WharfBar.exe
 UninstallDisplayName={#AppName} {#AppVersion}
-Compression=lzma2/max
+; ultra64 (64 MB dictionary) buys ~0.8 MB over lzma2/max on the ~180 MB self-contained payload;
+; the installer needs ~200 MB free RAM while it decompresses, which is a fine trade for a download.
+Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
@@ -92,8 +94,11 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; Payload: the self-contained single-file WharfBar.exe plus Wallpapers\ (bundled gallery) and
-; LICENSE. Everything is per-user, so no shared DLLs and no registration.
+; Payload: the self-contained single-file WharfBar.exe plus Wallpapers\ (bundled gallery), the
+; vendored WharfBeing tracker in WharfBeing\ (WharfBeing.exe + its runtime files) and LICENSE.
+; The recursive wildcard puts the tracker at {app}\WharfBeing\WharfBeing.exe, which is the sibling
+; layout the shell resolves; Inno also uninstalls these files because it installed them. Everything
+; is per-user, so no shared DLLs and no registration.
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

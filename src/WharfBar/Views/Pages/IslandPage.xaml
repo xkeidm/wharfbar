@@ -89,7 +89,37 @@
                 </Grid>
             </Border>
 
-            <TextBlock Text="Color" FontSize="14" FontWeight="SemiBold"
+            <!-- WharfBeing -->
+            <TextBlock Text="{x:Static res:Strings.IslandPage_WharfBeingSection}" FontSize="14" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,16,0,8" />
+
+            <Border Style="{StaticResource PowerToysCard}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ui:SymbolIcon Grid.Column="0" Symbol="History24" FontSize="20"
+                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                   VerticalAlignment="Center" Margin="0,0,16,0" />
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="{x:Static res:Strings.IslandPage_WharfBeingTabTitle}" FontSize="14" FontWeight="Medium" />
+                        <TextBlock Text="{x:Static res:Strings.IslandPage_WharfBeingTabDescription}"
+                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <ui:ToggleSwitch x:Name="WharfBeingTabToggle"
+                                     Grid.Column="2"
+                                     HorizontalAlignment="Right"
+                                     VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <TextBlock Text="{x:Static res:Strings.IslandPage_ColorSection}" FontSize="14" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,16,0,8" />
 
             <Border Style="{StaticResource PowerToysCard}">
@@ -105,23 +135,23 @@
                                    VerticalAlignment="Center" Margin="0,0,16,0" />
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock Text="Island color" FontSize="14" FontWeight="Medium" />
-                        <TextBlock Text="Album color: while music plays, paints the pill and panel with the color taken from the cover art. System color: always the accent color. Neutral: no color."
+                        <TextBlock Text="{x:Static res:Strings.IslandPage_ColorTitle}" FontSize="14" FontWeight="Medium" />
+                        <TextBlock Text="{x:Static res:Strings.IslandPage_ColorDescription}"
                                    FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap" Margin="0,2,0,0" />
                     </StackPanel>
 
                     <ComboBox x:Name="ColorModeCombo" Grid.Column="2" Width="220"
                               HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <ComboBoxItem Content="Album color" />
-                        <ComboBoxItem Content="System color" />
-                        <ComboBoxItem Content="Neutral" />
+                        <ComboBoxItem Content="{x:Static res:Strings.IslandPage_ColorAlbum}" />
+                        <ComboBoxItem Content="{x:Static res:Strings.IslandPage_ColorSystem}" />
+                        <ComboBoxItem Content="{x:Static res:Strings.IslandPage_ColorNeutral}" />
                     </ComboBox>
                 </Grid>
             </Border>
 
             <!-- Wallpaper -->
-            <TextBlock Text="Wallpaper" FontSize="14" FontWeight="SemiBold"
+            <TextBlock Text="{x:Static res:Strings.IslandPage_WallpaperSection}" FontSize="14" FontWeight="SemiBold"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,16,0,8" />
 
             <Border Style="{StaticResource PowerToysCard}">
@@ -137,17 +167,17 @@
                                    VerticalAlignment="Center" Margin="0,0,16,0" />
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock Text="Transition effect" FontSize="14" FontWeight="Medium" />
-                        <TextBlock Text="Animation applied while the wallpaper changes."
+                        <TextBlock Text="{x:Static res:Strings.IslandPage_WallpaperTransitionTitle}" FontSize="14" FontWeight="Medium" />
+                        <TextBlock Text="{x:Static res:Strings.IslandPage_WallpaperTransitionDescription}"
                                    FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    TextWrapping="Wrap" Margin="0,2,0,0" />
                     </StackPanel>
 
                     <ComboBox x:Name="WallpaperTransitionCombo" Grid.Column="2" Width="220"
                               HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <ComboBoxItem Content="Off" />
-                        <ComboBoxItem Content="Fade" />
-                        <ComboBoxItem Content="Blur + fade" />
+                        <ComboBoxItem Content="{x:Static res:Strings.IslandPage_WallpaperTransitionOff}" />
+                        <ComboBoxItem Content="{x:Static res:Strings.IslandPage_WallpaperTransitionFade}" />
+                        <ComboBoxItem Content="{x:Static res:Strings.IslandPage_WallpaperTransitionBlurFade}" />
                     </ComboBox>
                 </Grid>
             </Border>
@@ -166,8 +196,8 @@
                                        VerticalAlignment="Center" Margin="0,0,16,0" />
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Follow Windows animation" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="When on, the transition is not applied if Accessibility → Visual effects → Animation effects is turned off in Windows."
+                            <TextBlock Text="{x:Static res:Strings.IslandPage_WallpaperRespectTitle}" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="{x:Static res:Strings.IslandPage_WallpaperRespectDescription}"
                                        FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        TextWrapping="Wrap" Margin="0,2,0,0" />
                         </StackPanel>
@@ -179,7 +209,7 @@
                     </Grid>
 
                     <TextBlock x:Name="WallpaperAnimationInfoText"
-                               Text="Animation effects are off in Windows — the transition is not applied. Turn off tracking to still use the effect."
+                               Text="{x:Static res:Strings.IslandPage_WallpaperAnimationOffHint}"
                                FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap" Margin="36,10,0,0" Visibility="Collapsed" />
                 </StackPanel>

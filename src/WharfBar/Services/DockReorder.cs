@@ -41,6 +41,50 @@ internal static class DockReorder
     }
 
     /// <summary>
+    /// Insertion slot for a pointer position along the strip axis. <paramref name="centers"/> holds
+    /// the resting slot centers (DIP, along-axis) so the mapping cannot feed back on a magnified or
+    /// gap-shifted layout; the result is the index the dragged tile lands before, or
+    /// <paramref name="count"/> for "append past the last tile".
+    /// <para>
+    /// A fractional slot rounds to the nearest whole one, which is what makes a live insertion gap
+    /// sit where the pointer visually is: half of a slot before a neighbor's center drops before it,
+    /// half after drops behind it.
+    /// </para>
+    /// </summary>
+    internal static int InsertionIndexFromAxis(double axis, IReadOnlyList<double> centers, int count)
+    {
+        ArgumentNullException.ThrowIfNull(centers);
+        if (count <= 0 || centers.Count == 0)
+        {
+            return 0;
+        }
+
+        int bounded = Math.Min(count, centers.Count);
+        if (axis <= centers[0])
+        {
+            return 0;
+        }
+
+        if (axis > centers[bounded - 1])
+        {
+            return bounded;
+        }
+
+        for (int i = 1; i < bounded; i++)
+        {
+            if (axis < centers[i])
+            {
+                double span = centers[i] - centers[i - 1];
+                double slot = span <= 0d ? i - 1 : i - 1 + ((axis - centers[i - 1]) / span);
+                return Math.Clamp((int)Math.Floor(slot + 0.5d), 0, bounded);
+            }
+        }
+
+        // Reached the last measured center exactly: the drag inserts before the last slot.
+        return bounded - 1;
+    }
+
+    /// <summary>
     /// True when <paramref name="item"/> is a pin row the store can move.
     /// Taskbar-only pins and built-in tiles are not store rows.
     /// </summary>

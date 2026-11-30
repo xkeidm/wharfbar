@@ -10,6 +10,11 @@
 - Startup folder autostart
 - Classic `.exe`/`.lnk` icons via `SHGetFileInfo`
 - Reading status indicators with .NET APIs (quick settings through real APIs: wlanapi + WinRT Radio/Bluetooth + SetDisplayConfig; detail in docs/02)
+- **Hardware capability gating:** hide Quick Settings tiles/pages and the battery status item when the
+  hardware is **absent** (`SystemCapabilitiesService` + `QuickSettingsCapabilityFilter`; wlanapi
+  interface enumeration, WinRT radios, `GetSystemPowerStatus`, active display-path count). Fail-open:
+  a failed probe must never hide working hardware. **Never** hide a tile because the radio is switched
+  off — that tile is how the user turns it back on. The saved `topBar.statusItems` is not rewritten.
 - WPF-UI backdrop / theme
 - DPI / display change / AppBar callback handlers
 - Fullscreen hiding (bar/dock)
@@ -38,6 +43,21 @@
   dock reservation and `DockMonitorWindowFilter` read the captured `Monitor.Bounds`, so a
   resolution/arrangement/DPI change must refresh it. Parity matrix (primary-only vs per-monitor) and
   the second-display regression checklist: `docs/01-architecture.md` §"Multi-monitor parity".
+- **WharfBeing component (2026-11-27):** the user's digital-wellbeing tracker is **vendored into
+  this repo** (`src/WharfBeing/`, own `WharfBeing.exe`) and ships in the payload as
+  `WharfBeing\WharfBeing.exe` beside `WharfBar.exe`; it stays an **independent process** and keeps
+  its own Turkish UI (documented exception to the English-only rule — see its README). WharfBar
+  resolves the co-located exe, **auto-starts it once at shell startup minimized**
+  (`topBar.wharfBeingAutoStart`, default on; `--minimized` so no window pops over the desktop) and
+  deliberately does **not** stop it on exit. "Open WharfBeing" raises a running tracker's window or
+  starts it (its own single-instance guard shows the shell). The tracker publishes the documented
+  atomic `%LOCALAPPDATA%\WharfBeing\summary.json` (schema v1) that WharfBar reads read-only
+  (`WharfBeingService`, pure parser, 30 s stamp poll + process probe) for the top-bar `wharfBeing`
+  status item, its flyout and the island `being` hub tab. Its UI is **not** embedded, its assembly is
+  **not** loaded and ADR-017 (manifest-only plugin record) is unchanged. Never make WharfBar own
+  WharfBeing's tracking or write its database. The vendored app keeps its own `Microsoft.Data.Sqlite`
+  package (its tracking DB); that package is not referenced by WharfBar and is not a license to add
+  other packages to WharfBar.
 - **Hidden taskbar + maximize coverage (ADR-005 note 5, confirmed again on 2026-09-30):**
   the hide flow issues `ABM_SETSTATE(ABS_AUTOHIDE)` and stays in that state while running —
   Explorer parks the bar in a ~2 px clamp, the bottom reservation leaves the work area, and maximized
@@ -149,7 +169,14 @@
   `WS_EX_APPWINDOW`, ≥100×60 and inside the click zone), so a normal framed application window is
   never moved; fullscreen/cloaked/hung/own-pid windows are excluded. Every 25H2 XAML tray button
   reports the explorer pid, so matching by pid cannot tell them apart. One process-wide watcher with
-  per-hwnd ownership claims prevents overlapping clicks from fighting over one menu.
+  per-hwnd ownership claims prevents overlapping clicks from fighting over one menu; the watcher is
+  **armed before** the Menu key / mouse message is posted and a newer click supersedes an older
+  discovery (newest anchor wins). The mirrored icons are also reorderable among themselves on the
+  bar; the order persists to the soft `topBar.trayOrder` list (empty = live tray order, unknown
+  keys append in tray order, pill-parked keys excluded, no schema bump). Tray pixel freshness may
+  spend a bounded work-area blip for network/session/power events and a pointer-enter (coalesced,
+  60 s user-initiated / 5 min background cooldown, 10 s startup quiet period); a click and a theme
+  change still never spend one.
 - **Island / clipboard history (ADR-010):** documented clipboard P/Invokes
   (`OpenClipboard`/`GetClipboardData`/`SetClipboardData`/`EmptyClipboard`/
   `AddClipboardFormatListener`/`RegisterClipboardFormatW`/`GlobalAlloc`) + a **message-only**

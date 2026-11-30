@@ -7,10 +7,13 @@ using Xunit;
 namespace WharfBar.Tests;
 
 /// <summary>
-/// Catalog v6 (2026-11-12): the default status-strip order became the Windows tray-corner order
+/// Catalog migrations for <c>topBar.statusItems</c>.
+/// v6 (2026-11-12): the default status-strip order became the Windows tray-corner order
 /// (tray icons → hidden icons → volume → brightness → network → battery → quick settings → clock →
 /// notifications) and volume + brightness are on by default. A saved list that is still exactly the
 /// old untouched default is migrated once; a customized order is never reordered.
+/// v7 (2026-11-26): the WharfBeing screen-time item is inserted after <c>network</c> when missing;
+/// a list that already contains it (or was saved with v7) is untouched, so hiding it sticks.
 /// </summary>
 public class TopBarStatusOrderMigrationTests : IDisposable
 {
@@ -76,6 +79,7 @@ public class TopBarStatusOrderMigrationTests : IDisposable
     public void CustomizedOrder_IsNeverReordered_AndKeepsHiddenItemsHidden()
     {
         // The user reordered the strip and left volume/brightness off: that is theirs to keep.
+        // Catalog v7 only inserts the missing wharfBeing item after network.
         WriteConfig(5, """
             ["battery","dateTime","network","trayMirror"]
             """);
@@ -87,6 +91,7 @@ public class TopBarStatusOrderMigrationTests : IDisposable
                 TopBarStatusItemIds.Battery,
                 TopBarStatusItemIds.DateTime,
                 TopBarStatusItemIds.Network,
+                TopBarStatusItemIds.WharfBeing,
                 TopBarStatusItemIds.TrayMirror,
             ],
             config.TopBar.StatusItems);
@@ -96,7 +101,7 @@ public class TopBarStatusOrderMigrationTests : IDisposable
     }
 
     [Fact]
-    public void AlreadyV6Config_KeepsItsSavedOrder()
+    public void AlreadyV6Config_GetsWharfBeingAfterNetwork_AndKeepsItsSavedOrder()
     {
         WriteConfig(6, """
             ["dateTime","volume","notifications"]
@@ -105,7 +110,50 @@ public class TopBarStatusOrderMigrationTests : IDisposable
         AppConfig config = Load();
 
         Assert.Equal(
-            [TopBarStatusItemIds.DateTime, TopBarStatusItemIds.Volume, TopBarStatusItemIds.Notifications],
+            [
+                TopBarStatusItemIds.DateTime,
+                TopBarStatusItemIds.Volume,
+                TopBarStatusItemIds.Notifications,
+                TopBarStatusItemIds.WharfBeing,
+            ],
+            config.TopBar.StatusItems);
+        Assert.Equal(TopBarConfig.CurrentStatusCatalogVersion, config.TopBar.StatusCatalogVersion);
+    }
+
+    [Fact]
+    public void AlreadyV7Config_WithWharfBeingHidden_KeepsItHidden()
+    {
+        WriteConfig(7, """
+            ["dateTime","volume","notifications"]
+            """);
+
+        AppConfig config = Load();
+
+        Assert.Equal(
+            [
+                TopBarStatusItemIds.DateTime,
+                TopBarStatusItemIds.Volume,
+                TopBarStatusItemIds.Notifications,
+            ],
+            config.TopBar.StatusItems);
+        Assert.DoesNotContain(TopBarStatusItemIds.WharfBeing, config.TopBar.StatusItems);
+    }
+
+    [Fact]
+    public void V7Config_KeepsWharfBeingInItsSavedPlace()
+    {
+        WriteConfig(7, """
+            ["wharfBeing","dateTime","network"]
+            """);
+
+        AppConfig config = Load();
+
+        Assert.Equal(
+            [
+                TopBarStatusItemIds.WharfBeing,
+                TopBarStatusItemIds.DateTime,
+                TopBarStatusItemIds.Network,
+            ],
             config.TopBar.StatusItems);
     }
 

@@ -37,6 +37,8 @@ public partial class IslandPage : Page
         WallpaperRespectToggle.Unchecked += OnWallpaperRespectChanged;
         WallpaperAccentToggle.Checked += OnWallpaperAccentChanged;
         WallpaperAccentToggle.Unchecked += OnWallpaperAccentChanged;
+        WharfBeingTabToggle.Checked += OnWharfBeingTabChanged;
+        WharfBeingTabToggle.Unchecked += OnWharfBeingTabChanged;
         Loaded += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
@@ -100,6 +102,7 @@ public partial class IslandPage : Page
         };
         WallpaperRespectToggle.IsChecked = island.WallpaperRespectSystemAnimation;
         WallpaperAccentToggle.IsChecked = island.WallpaperAccent;
+        WharfBeingTabToggle.IsChecked = island.WharfBeingTab;
         WallpaperAccentTitleText.Text = LocalizationService.Get("Island_WallpaperAccent_Title");
         WallpaperAccentDescriptionText.Text = LocalizationService.Get("Island_WallpaperAccent_Description");
         UpdateWallpaperAnimationState();
@@ -225,6 +228,22 @@ public partial class IslandPage : Page
         }
 
         Cfg.Island.WallpaperAccent = WallpaperAccentToggle.IsChecked == true;
+        SaveAndApply();
+    }
+
+    /// <summary>
+    /// WharfBeing card tab: soft bool, no schema bump. The hub reads the config on the next present,
+    /// so saving applies it live without a restart; a saved <c>hubTab = "being"</c> resolves back to
+    /// Clipboard while the flag is off.
+    /// </summary>
+    private void OnWharfBeingTabChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading)
+        {
+            return;
+        }
+
+        Cfg.Island.WharfBeingTab = WharfBeingTabToggle.IsChecked == true;
         SaveAndApply();
     }
 

@@ -53,7 +53,9 @@ internal sealed class QuickSettingsService : IDisposable
     private bool _radioScanCompleted;
     private readonly NightLightService _nightLight;
     private readonly VeilService _veil;
+    private readonly SystemCapabilitiesService _capabilities;
     private readonly EventHandler _onVeilChanged;
+    private readonly EventHandler _onCapabilitiesChanged;
 
     private readonly Dictionary<Windows.Devices.Radios.RadioKind, List<Windows.Devices.Radios.Radio>> _radios = [];
 
@@ -75,10 +77,14 @@ internal sealed class QuickSettingsService : IDisposable
 
     private bool _energySaverHooked;
 
-    internal QuickSettingsService(NightLightService nightLight, VeilService veil)
+    internal QuickSettingsService(
+        NightLightService nightLight,
+        VeilService veil,
+        SystemCapabilitiesService capabilities)
     {
         _nightLight = nightLight;
         _veil = veil;
+        _capabilities = capabilities;
         _dispatcher = Dispatcher.CurrentDispatcher;
         _onVeilChanged = (_, _) =>
         {
@@ -90,7 +96,18 @@ internal sealed class QuickSettingsService : IDisposable
             Tiles = BuildTiles();
             Changed?.Invoke(this, EventArgs.Empty);
         };
+        _onCapabilitiesChanged = (_, _) =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            Tiles = BuildTiles();
+            Changed?.Invoke(this, EventArgs.Empty);
+        };
         veil.Changed += _onVeilChanged;
+        capabilities.Changed += _onCapabilitiesChanged;
         _energySaverOn = ReadEnergySaverOn();
         HookEnergySaver();
         Network = ReadNetworkDetails();
@@ -110,6 +127,9 @@ internal sealed class QuickSettingsService : IDisposable
 
     internal bool IsBluetoothRadioOn => _bluetoothOn;
 
+    /// <summary>Hardware answers used to hide unsupported tiles (see <see cref="QuickSettingsCapabilityFilter"/>).</summary>
+    internal SystemCapabilities Capabilities => _capabilities.Current;
+
     internal IReadOnlyList<QuickTileState> Tiles { get; private set; }
 
     internal event EventHandler? Changed;
@@ -123,6 +143,8 @@ internal sealed class QuickSettingsService : IDisposable
 
         Refresh();
         _timer.Start();
+        // A panel open is the moment the tiles are seen: re-probe the hardware lazily, off the UI thread.
+        _capabilities.Refresh(force: true);
         _ = InitializeRadiosAsync();
     }
 
@@ -205,6 +227,7 @@ internal sealed class QuickSettingsService : IDisposable
         _disposed = true;
         _timer.Stop();
         _veil.Changed -= _onVeilChanged;
+        _capabilities.Changed -= _onCapabilitiesChanged;
         foreach (List<Windows.Devices.Radios.Radio> list in _radios.Values)
         {
             foreach (Windows.Devices.Radios.Radio radio in list)
@@ -257,6 +280,8 @@ internal sealed class QuickSettingsService : IDisposable
     {
         try
         {
+            // Gated internally (slow interval, thread-pool probe): the 2 s poll does not hit wlanapi.
+            _capabilities.Refresh();
             _nightLight.PollRegistry();
             _energySaverOn = ReadEnergySaverOn();
             NetworkDetails nextNet = ReadNetworkDetails();
@@ -276,9 +301,9 @@ internal sealed class QuickSettingsService : IDisposable
 
     private IReadOnlyList<QuickTileState> BuildTiles()
     {
-        return
-        [
-            new QuickTileState(
+        var catalog = new List<QuickTileState>
+        {
+            new(
                 "wifi",
                 "Wi-Fi",
                 "\uE701",
@@ -286,7 +311,7 @@ internal sealed class QuickSettingsService : IDisposable
                 IsActive: _wifiOn && !_airplaneOn,
                 HasChevron: true,
                 Tooltip: _airplaneOn ? Strings.Qs_TurnOffAirplane : "Wi-Fi"),
-            new QuickTileState(
+            new(
                 "bluetooth",
                 "Bluetooth",
                 "\uE702",
@@ -294,7 +319,7 @@ internal sealed class QuickSettingsService : IDisposable
                 IsActive: _bluetoothOn && !_airplaneOn,
                 HasChevron: true,
                 Tooltip: _airplaneOn ? Strings.Qs_TurnOffAirplane : "Bluetooth"),
-            new QuickTileState(
+            new(
                 "airplane",
                 Strings.Qs_Airplane,
                 "\uE709",
@@ -302,7 +327,7 @@ internal sealed class QuickSettingsService : IDisposable
                 IsActive: _airplaneOn,
                 HasChevron: false,
                 Tooltip: Strings.Qs_Airplane),
-            new QuickTileState(
+            new(
                 "project",
                 Strings.Qs_Project,
                 "\uE7F4",
@@ -310,7 +335,7 @@ internal sealed class QuickSettingsService : IDisposable
                 IsActive: false,
                 HasChevron: true,
                 Tooltip: Strings.Qs_Project),
-            new QuickTileState(
+            new(
                 "nightlight",
                 Strings.Qs_NightLight,
                 "\uE708",
@@ -318,7 +343,7 @@ internal sealed class QuickSettingsService : IDisposable
                 IsActive: _nightLight.IsEnabled,
                 HasChevron: false,
                 Tooltip: Strings.Qs_NightLight),
-            new QuickTileState(
+            new(
                 "veil",
                 Strings.Qs_Overlay,
                 "\uE790",
@@ -326,7 +351,7 @@ internal sealed class QuickSettingsService : IDisposable
                 IsActive: _veil.IsEnabled,
                 HasChevron: false,
                 Tooltip: Strings.Qs_ColorOverlay),
-            new QuickTileState(
+            new(
                 "batterysaver",
                 Strings.Qs_EnergySaver,
                 "\uEBC0",
@@ -334,7 +359,10 @@ internal sealed class QuickSettingsService : IDisposable
                 IsActive: _energySaverOn,
                 HasChevron: false,
                 Tooltip: _energySaverOn ? Strings.Qs_EnergySaverOn : Strings.Qs_EnergySaver),
-        ];
+        };
+
+        // The stored config is not touched: tiles the hardware cannot back are only not rendered.
+        return QuickSettingsCapabilityFilter.FilterTiles(catalog, _capabilities.Current);
     }
 
     /// <summary>Discovers the radios once, caches them, and subscribes to StateChanged.</summary>

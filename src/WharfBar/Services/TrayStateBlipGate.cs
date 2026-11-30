@@ -14,13 +14,31 @@ internal enum TrayStateBlipReason
 
     /// <summary>Rare upkeep (new / exited tray apps) while the user is away.</summary>
     Maintenance,
+
+    /// <summary>
+    /// The user pointed at a mirrored icon or the chevron: a bounded user-initiated refresh so a
+    /// hovered icon is not stale (the pre-hover read is the clean place; the click itself uses its
+    /// cached element and its own repair blip and never triggers one of these).
+    /// </summary>
+    UserRefresh,
+
+    /// <summary>
+    /// A system event changed tray state (network/VPN, session unlock, power resume): a bounded
+    /// background refresh so pixels are not stale for the whole session (the "VPN still shows
+    /// connected" report). Coalesced and rate-limited.
+    /// </summary>
+    BackgroundRefresh,
 }
 
 /// <summary>
 /// Pure gate for the only tray read that flaps the work area. Every blip reserves and releases
 /// the taskbar strip, so every maximized/snapped/bottom-touching window jumps twice — a stale
 /// icon is the lesser evil. Out-of-band requests (click follow-up, theme change, inconclusive
-/// retry) never reach this gate; they only drive the stateless show-only peek.
+/// retry) never reach this gate; they only drive the stateless show-only peek. The one exception
+/// is the event-driven refresh <see cref="TrayStateBlipReason.UserRefresh"/> /
+/// <see cref="TrayStateBlipReason.BackgroundRefresh"/>: a stale tray icon is itself a reported
+/// bug, so those may spend a blip while a populated mirror is on the bar, but only inside their
+/// cooldowns and only one at a time.
 /// <para>
 /// A bootstrap that could not read the tray (lost unpark race, UIA walk threw, peek refused) is
 /// <b>not evidence</b> that the tray is empty. It used to leave the mirror blank until a 10-minute
@@ -57,28 +75,70 @@ internal static class TrayStateBlipGate
     /// </summary>
     internal static readonly TimeSpan MaxBlockedBootstrapWait = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// Minimum gap between two user-initiated event refreshes. The user is looking at the icon, so
+    /// freshness wins over the one work-area jump — but hover must not be able to flap the desktop
+    /// on a sweep across the strip.
+    /// </summary>
+    internal static readonly TimeSpan UserRefreshCooldown = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Minimum gap between two background event refreshes (network/VPN, session, power). Background
+    /// tray state changes are rare, and a 5-minute floor keeps a flapping link from reflowing the
+    /// desktop repeatedly.
+    /// </summary>
+    internal static readonly TimeSpan BackgroundRefreshCooldown = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// No event-driven refresh may spend a blip during the first seconds after start: the startup
+    /// placement/bootstrap already re-flows the work area, and a network/session event racing it
+    /// would flip the desktop a second time before it settles.
+    /// </summary>
+    internal static readonly TimeSpan StartupQuietPeriod = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// How long a queued user refresh keeps its intent. The pointer has usually left the icon by
+    /// then; a much later blip would jump the desktop for a hover the user no longer sees. It must
+    /// outlive <see cref="UserRefreshCooldown"/>: a request that arrives while the previous blip is
+    /// still cooling down becomes eligible exactly when the cooldown ends, and a window no longer
+    /// than the cooldown would let the next poll (every 4 s) find it already stale — the request
+    /// could then never be honored, which is what used to discard a hover right after a VPN toggle.
+    /// </summary>
+    internal static readonly TimeSpan UserRefreshMaxAge = UserRefreshCooldown + TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// How long a queued background refresh may wait for the gate to allow it (for example while a
+    /// fullscreen app blocks the blip). A state change must still land after the blocker goes away.
+    /// </summary>
+    internal static readonly TimeSpan BackgroundRefreshMaxAge = TimeSpan.FromMinutes(10);
+
     /// <param name="hasSnapshot">The mirror currently shows (held) icons.</param>
     /// <param name="bootstrapAttempts">
     /// State blips already spent on this explorer instance (0 = none yet). Maintenance requires at
-    /// least one: a snapshot supplied by the quiet reveal refresh must never trigger a work-area
-    /// flip.
+    /// least one: a snapshot supplied by another path must never trigger a work-area flip.
     /// </param>
     /// <param name="trayConfirmedEmpty">The last blip verifiably showed the tray and it had no app icons.</param>
     /// <param name="sinceLastStateChange">Time since the last tray-driven state flip.</param>
     /// <param name="userIdle">Time since the last user input.</param>
+    /// <param name="requestedRefresh">
+    /// A coalesced event-driven refresh request waiting for the gate, or
+    /// <see cref="TrayStateBlipReason.None"/>. A request only acts on a populated mirror; an empty
+    /// mirror keeps its bootstrap/retry budget (a request does not spend it).
+    /// </param>
     internal static TrayStateBlipReason Decide(
         bool hasSnapshot,
         int bootstrapAttempts,
         bool trayConfirmedEmpty,
         TimeSpan sinceLastStateChange,
-        TimeSpan userIdle)
+        TimeSpan userIdle,
+        TrayStateBlipReason requestedRefresh = TrayStateBlipReason.None)
     {
         bool userAway = userIdle >= MinUserIdle;
         if (!hasSnapshot)
         {
-            // Nothing on the bar: the bootstrap is the only read that can fill it. Once the quiet
-            // reveal refresh supplies a snapshot this branch is never reached — a work-area flapping
-            // blip must not run for pixels the mirror already has.
+            // Nothing on the bar: the bootstrap is the only read that can fill it. Once a snapshot
+            // is supplied this branch is never reached — a work-area flapping blip must not run for
+            // pixels the mirror already has.
             if (bootstrapAttempts == 0)
             {
                 return TrayStateBlipReason.Bootstrap;
@@ -105,13 +165,42 @@ internal static class TrayStateBlipGate
                 : TrayStateBlipReason.None;
         }
 
-        // Maintenance only exists to refresh a mirror that a state blip itself filled. When the
-        // quiet reveal refresh supplied the snapshot, no blip ever ran this shell — flipping the
-        // work area for pixels already on the bar would be a gratuitous jump, so stay at None.
+        // Event-driven refresh: bounded by its own cooldown instead of the idle upkeep rule. This
+        // is the only path allowed to spend a blip for pixels the mirror already shows, and only
+        // because a stale icon is the reported bug (VPN connected/disconnected).
+        if (requestedRefresh is TrayStateBlipReason.UserRefresh or TrayStateBlipReason.BackgroundRefresh)
+        {
+            TimeSpan cooldown = requestedRefresh == TrayStateBlipReason.UserRefresh
+                ? UserRefreshCooldown
+                : BackgroundRefreshCooldown;
+            // Keep the request pending while the cooldown runs (the caller decides whether a stale
+            // user intent is dropped): None leaves the mirror as it is for now.
+            return sinceLastStateChange >= cooldown ? requestedRefresh : TrayStateBlipReason.None;
+        }
+
+        // Maintenance only exists to refresh a mirror that a state blip itself filled. When another
+        // path supplied the snapshot, no blip ever ran this shell — flipping the work area for
+        // pixels already on the bar would be a gratuitous jump, so stay at None.
         return bootstrapAttempts > 0 && userAway && sinceLastStateChange >= MaintenanceInterval
             ? TrayStateBlipReason.Maintenance
             : TrayStateBlipReason.None;
     }
+
+    /// <summary>Pure: is this an event-driven refresh (bounded by <see cref="UserRefreshCooldown"/> / <see cref="BackgroundRefreshCooldown"/>)?</summary>
+    internal static bool IsEventRefresh(TrayStateBlipReason reason) =>
+        reason is TrayStateBlipReason.UserRefresh or TrayStateBlipReason.BackgroundRefresh;
+
+    /// <summary>Pure: how long the queued request of this kind keeps its intent.</summary>
+    internal static TimeSpan RefreshRequestMaxAge(bool userInitiated) =>
+        userInitiated ? UserRefreshMaxAge : BackgroundRefreshMaxAge;
+
+    /// <summary>
+    /// Pure: has a queued refresh request aged past its intent window? A stale hover must not jump
+    /// the desktop later; a stale background request (waiting for e.g. a fullscreen app) is also
+    /// dropped rather than replayed against a much newer state.
+    /// </summary>
+    internal static bool IsRefreshRequestStale(bool userInitiated, TimeSpan age) =>
+        age >= RefreshRequestMaxAge(userInitiated);
 
     /// <summary>
     /// Pure: may a bootstrap that the blocked-window checks keep deferring run anyway? The blocked
@@ -130,7 +219,10 @@ internal static class TrayStateBlipGate
 
     /// <summary>
     /// Bootstrap of a fresh shell only waits for maximized windows (startup re-flows the desktop
-    /// anyway); every later blip also waits for snapped / bottom-touching windows.
+    /// anyway); every later blip also waits for snapped / bottom-touching windows. Event-driven
+    /// refreshes deliberately skip this deferral (the cooldown is their bound): deferring them
+    /// behind the common maximized window would reintroduce the stale-icon bug this path exists
+    /// to fix. The caller applies the fullscreen exclusion to every blip regardless.
     /// </summary>
     internal static bool ChecksAllAffectedWindows(TrayStateBlipReason reason) =>
         reason is TrayStateBlipReason.BootstrapRetry or TrayStateBlipReason.Maintenance;

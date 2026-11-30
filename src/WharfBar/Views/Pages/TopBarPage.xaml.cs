@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -20,6 +21,10 @@ public partial class TopBarPage : Page
 
     private Point _dragOrigin;
     private string? _draggingId;
+    private SystemCapabilitiesService? _capabilities;
+
+    /// <summary>Guards the WharfBeing toggle while the card loads the saved value.</summary>
+    private bool _syncingWharfBeing;
 
     public TopBarPage()
     {
@@ -29,17 +34,80 @@ public partial class TopBarPage : Page
         UpdateGpuToggleState();
         RebuildPreview();
         RebuildList();
+        UpdateWharfBeingCard();
+        Loaded += OnPageLoaded;
+        Unloaded += OnPageUnloaded;
     }
 
     private App WharfApp => (App)Application.Current;
     private ConfigService Config => WharfApp.Config!;
     private AppConfig Cfg => Config.Current;
 
+    /// <summary>Hardware answers; <see cref="SystemCapabilities.Unknown"/> (nothing hidden) when unavailable.</summary>
+    private SystemCapabilities Capabilities
+    {
+        get
+        {
+            try
+            {
+                return WharfApp.Monitors?.Engine.Capabilities.Current ?? SystemCapabilities.Unknown;
+            }
+            catch (InvalidOperationException)
+            {
+                return SystemCapabilities.Unknown;
+            }
+        }
+    }
+
+    private void OnPageLoaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _capabilities = WharfApp.Monitors?.Engine.Capabilities;
+        }
+        catch (InvalidOperationException)
+        {
+            _capabilities = null;
+        }
+
+        if (_capabilities is not null)
+        {
+            _capabilities.Changed += OnCapabilitiesChanged;
+            // A page open is a cheap, lazy re-probe point (thread-pool); the cards update on Changed.
+            _capabilities.Refresh();
+        }
+
+        RebuildList();
+        RebuildPreview();
+        UpdateWharfBeingCard();
+    }
+
+    private void OnPageUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_capabilities is not null)
+        {
+            _capabilities.Changed -= OnCapabilitiesChanged;
+            _capabilities = null;
+        }
+    }
+
+    private void OnCapabilitiesChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(new Action(() =>
+    {
+        RebuildList();
+        RebuildPreview();
+    }));
+
     private void RebuildList()
     {
         StatusItemsPanel.Children.Clear();
 
-        List<string> visible = TopBarStatusItemIds.Normalize(Cfg.TopBar.StatusItems);
+        SystemCapabilities capabilities = Capabilities;
+        List<string> saved = TopBarStatusItemIds.Normalize(Cfg.TopBar.StatusItems);
+
+        // Hardware gating is soft: the stored list keeps an unsupported id, it is only not rendered.
+        List<string> visible = QuickSettingsCapabilityFilter
+            .FilterStatusItems(saved, capabilities)
+            .ToList();
         var visibleSet = new HashSet<string>(visible, StringComparer.Ordinal);
 
         // Checked items first, in current order
@@ -51,7 +119,8 @@ public partial class TopBarPage : Page
         bool anyHidden = false;
         foreach (string id in TopBarStatusItemIds.CatalogOrder)
         {
-            if (visibleSet.Contains(id))
+            if (visibleSet.Contains(id)
+                || !QuickSettingsCapabilityFilter.IsStatusItemSupported(id, capabilities))
             {
                 continue;
             }
@@ -364,6 +433,134 @@ public partial class TopBarPage : Page
         RebuildPreview();
     }
 
+    // --- WharfBeing card ---
+
+    /// <summary>
+    /// The engine's WharfBeing service; null when the shell has not created the engine yet (the
+    /// settings page can be built before the monitor manager exists in tests/tools).
+    /// </summary>
+    private WharfBeingService? ResolveWharfBeingService()
+    {
+        try
+        {
+            return WharfApp.Monitors?.Engine.WharfBeing;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private void UpdateWharfBeingCard()
+    {
+        string configured = Cfg.TopBar.WharfBeingPath ?? string.Empty;
+        WharfBeingPathText.Text = string.IsNullOrWhiteSpace(configured)
+            ? Strings.WharfBeing_PathPlaceholder
+            : configured;
+
+        // Keep the auto-start toggle in step with the saved config (the page is cached; a config
+        // change from elsewhere must not leave a stale switch behind).
+        _syncingWharfBeing = true;
+        WharfBeingAutoStartToggle.IsChecked = Cfg.TopBar.WharfBeingAutoStart;
+        _syncingWharfBeing = false;
+
+        // "Open" while the tracker runs (raise its window), "Start" otherwise. A configured path
+        // wins even when it no longer resolves (the user must be able to see and correct a stale
+        // entry); otherwise fall back to the co-located/default search.
+        WharfBeingService? service = ResolveWharfBeingService();
+        (bool running, bool canOpen) = service?.GetOpenState() ?? (false, false);
+        if (!canOpen)
+        {
+            canOpen = ConfiguredWharfBeingPathExists(configured);
+        }
+
+        WharfBeingStartButton.Content = running ? Strings.WharfBeing_Open : Strings.WharfBeing_Start;
+        WharfBeingStartButton.IsEnabled = canOpen;
+        WharfBeingStartButton.ToolTip = new ToolTip
+        {
+            Content = canOpen
+                ? (running ? Strings.WharfBeing_Open : Strings.WharfBeing_Start)
+                : Strings.WharfBeing_StartUnavailable,
+            FontFamily = SystemVersion.TextFontFamily,
+            FontSize = 12,
+        };
+    }
+
+    private static bool ConfiguredWharfBeingPathExists(string configured)
+    {
+        if (string.IsNullOrWhiteSpace(configured))
+        {
+            return false;
+        }
+
+        try
+        {
+            return File.Exists(Environment.ExpandEnvironmentVariables(configured.Trim()));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            or ArgumentException)
+        {
+            // The path is still shown to the user; the service resolution decides availability.
+            return false;
+        }
+    }
+
+    private void OnWharfBeingAutoStartToggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingWharfBeing || WharfBeingAutoStartToggle.IsChecked is not bool enabled)
+        {
+            return;
+        }
+
+        Cfg.TopBar.WharfBeingAutoStart = enabled;
+        Config.Save(Cfg);
+    }
+
+    private void OnWharfBeingBrowseClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = Strings.WharfBeing_PathDialogTitle,
+            Filter = Strings.WharfBeing_FileFilter,
+            CheckFileExists = true,
+            Multiselect = false,
+        };
+
+        string current = Cfg.TopBar.WharfBeingPath ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(current))
+        {
+            string? directory = Path.GetDirectoryName(current);
+            if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+            {
+                dialog.InitialDirectory = directory;
+            }
+
+            string fileName = Path.GetFileName(current);
+            if (!string.IsNullOrWhiteSpace(fileName))
+            {
+                dialog.FileName = fileName;
+            }
+        }
+
+        Window? owner = Window.GetWindow(this);
+        bool? picked = owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner);
+        if (picked != true)
+        {
+            return;
+        }
+
+        Cfg.TopBar.WharfBeingPath = dialog.FileName;
+        Config.Save(Cfg);
+        UpdateWharfBeingCard();
+    }
+
+    private void OnWharfBeingStartClick(object sender, RoutedEventArgs e)
+    {
+        // Single action: raise a running tracker's window, or start the exe when it is not running.
+        _ = ResolveWharfBeingService()?.OpenWharfBeing();
+        UpdateWharfBeingCard();
+    }
+
     // --- System stats toggles ---
 
     private void OnSystemStatsToggled(object sender, RoutedEventArgs e)
@@ -411,7 +608,10 @@ public partial class TopBarPage : Page
         SystemStatsPreviewText.Visibility = showStats ? Visibility.Visible : Visibility.Collapsed;
 
         PreviewPanel.Children.Clear();
-        foreach (string id in TopBarStatusItemIds.Normalize(Cfg.TopBar.StatusItems))
+        SystemCapabilities capabilities = Capabilities;
+        foreach (string id in QuickSettingsCapabilityFilter.FilterStatusItems(
+                     TopBarStatusItemIds.Normalize(Cfg.TopBar.StatusItems),
+                     capabilities))
         {
             PreviewPanel.Children.Add(CreatePreviewChip(id));
         }
@@ -453,6 +653,11 @@ public partial class TopBarPage : Page
     {
         TopBarStatusItemIds.DateTime => "14:32",
         TopBarStatusItemIds.Battery => "%87",
+        // Same compact localized shape the bar renders (a fixed sample keeps the preview stable).
+        TopBarStatusItemIds.WharfBeing => WharfBeingSummaryParser.FormatDuration(
+            6300,
+            Strings.WharfBeing_HourShort,
+            Strings.WharfBeing_MinuteShort),
         _ => null,
     };
 
@@ -467,6 +672,7 @@ public partial class TopBarPage : Page
         TopBarStatusItemIds.Volume => SymbolRegular.Speaker224,
         TopBarStatusItemIds.Brightness => SymbolRegular.BrightnessHigh24,
         TopBarStatusItemIds.Media => SymbolRegular.Play24,
+        TopBarStatusItemIds.WharfBeing => SymbolRegular.History24,
         TopBarStatusItemIds.Network => SymbolRegular.Wifi124,
         TopBarStatusItemIds.Battery => SymbolRegular.Battery524,
         _ => SymbolRegular.Apps24,
@@ -483,6 +689,7 @@ public partial class TopBarPage : Page
         TopBarStatusItemIds.Volume => Strings.TopBarItem_Volume,
         TopBarStatusItemIds.Brightness => Strings.TopBarItem_Brightness,
         TopBarStatusItemIds.Media => Strings.TopBarItem_Media,
+        TopBarStatusItemIds.WharfBeing => Strings.TopBarItem_WharfBeing,
         TopBarStatusItemIds.Network => Strings.TopBarItem_Network,
         TopBarStatusItemIds.Battery => Strings.TopBarItem_Battery,
         _ => id,

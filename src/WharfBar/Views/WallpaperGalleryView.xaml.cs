@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using WharfBar.Resources;
 using WharfBar.Services;
 
 namespace WharfBar.Views;
@@ -66,7 +67,7 @@ public partial class WallpaperGalleryView : UserControl
         {
             ContentHost.Children.Add(new TextBlock
             {
-                Text = "No wallpapers. You can add images to the folder.",
+                Text = Strings.WallpaperGallery_NoWallpapers,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 8, 0, 8),
                 Opacity = 0.7,
@@ -76,7 +77,7 @@ public partial class WallpaperGalleryView : UserControl
 
         ShowPreview(current, animate: false);
         AddSection("WharfBar", bundled, current);
-        AddSection("Yours", user, current);
+        AddSection(Strings.WallpaperGallery_UserSection, user, current);
     }
 
     private void AddSection(string title, List<WallpaperItem> items, string? current)

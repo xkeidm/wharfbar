@@ -18,12 +18,14 @@ internal sealed class TopBarEngine : IDisposable
     internal ProjectionService Projection { get; }
     internal NetworkDetailsService NetworkDetails { get; }
     internal QuickSettingsService QuickSettings { get; }
+    internal SystemCapabilitiesService Capabilities { get; }
     internal MonitorBrightnessService MonitorBrightness { get; }
     internal MediaSessionService Media { get; }
     internal TrayMirrorService TrayMirror { get; }
     internal TrayOverflowInvoker TrayOverflow { get; }
     internal NotificationCenterInvoker Notifications { get; }
     internal SystemStatsService SystemStats { get; }
+    internal WharfBeingService WharfBeing { get; }
 
     /// <summary>
     /// Clipboard history + dropped files service. Always constructed; the <c>Enabled</c> setting
@@ -51,11 +53,17 @@ internal sealed class TopBarEngine : IDisposable
         Bluetooth = new BluetoothService();
         Projection = new ProjectionService();
         NetworkDetails = new NetworkDetailsService();
-        QuickSettings = new QuickSettingsService(NightLight, veil);
+        Capabilities = new SystemCapabilitiesService();
+        QuickSettings = new QuickSettingsService(NightLight, veil, Capabilities);
         MonitorBrightness = new MonitorBrightnessService();
         Media = new MediaSessionService();
         TrayMirror = new TrayMirrorService(dispatcher, taskbar);
         SystemStats = new SystemStatsService();
+        // WharfBeing integration: a 30 s summary-file poll plus an on-demand read when the flyout or
+        // the island card opens, and the co-located app's launch/open action. The shell-start auto
+        // start runs later at ApplicationIdle (App.OnStartup); the tracker is independent and is
+        // never stopped on WharfBar exit.
+        WharfBeing = new WharfBeingService(dispatcher, config);
 
         // Island is always constructed: if it were only built here, enabling it later from settings
         // would never create the service at all ("I turned it on and nothing happened"). While disabled
@@ -71,17 +79,22 @@ internal sealed class TopBarEngine : IDisposable
     {
         _ = Media.InitializeAsync();
         TrayMirror.Reenumerate();
+        // Lazy startup probe: the quick-settings tiles and Settings → Top bar hide unsupported
+        // hardware, and the probe must not hold up the shell startup (it runs on the thread pool).
+        Capabilities.Refresh(force: true);
     }
 
     public void Dispose()
     {
         Island?.Dispose();
         Island = null;
+        WharfBeing.Dispose();
         TrayMirror.Dispose();
         SystemStats.Dispose();
         Media.Dispose();
         MonitorBrightness.Dispose();
         QuickSettings.Dispose();
+        Capabilities.Dispose();
         Bluetooth.Dispose();
         Wifi.Dispose();
         NetworkDetails.Dispose();
