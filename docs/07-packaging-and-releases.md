@@ -28,14 +28,14 @@ installer never asks for elevation.
 ## Download size
 
 Both assets are dominated by the self-contained .NET 8 + WPF payload, so their size is a packaging
-budget, not a code metric. Measured on Windows x64 with Inno Setup 6.7 (LZMA2), on the
-`1.0.0-beta.8` tree:
+budget, not a code metric. Measured on Windows x64 with Inno Setup 6.7.3 (LZMA2), on the
+`1.0.0-beta.9` tree:
 
 | Variant (MiB, Windows x64, Inno LZMA2) | Setup exe | Portable zip |
 |---------|-----------|--------------|
 | As published before the size pass (`1.0.0-beta.8`) | 84.9 | 106.5 |
 | Shell only, current settings (`SatelliteResourceLanguages`, re-encoded wallpapers) | 55.9 | 73.0 |
-| **With the vendored WharfBeing tracker (current)** | **134.1** | **171.4** |
+| **With the vendored WharfBeing tracker (current)** | **104.1** | **140.3** |
 | An empty WPF app, same publish flags | 49.5 | — |
 
 The empty-app row is the floor: ~49 MB is the .NET 8 + WPF runtime itself, and only ~6 MB separates
@@ -62,7 +62,7 @@ needs the .NET 8 Desktop Runtime, which is exactly what extract-and-run avoids).
 
 **A second app in the same payload is expensive.** Each self-contained single-file exe carries its
 own ~171 MB runtime, so adding the vendored `WharfBeing\WharfBeing.exe` took the setup from 55.9 MiB
-to 134.1 MiB (portable zip 73.0 → 171.4 MiB). If that download size matters, publish the second app
+to 104.1 MiB (portable zip 73.0 → 140.3 MiB). If that download size matters, publish the second app
 against a shared runtime folder (one runtime copy, two apphosts — requires dropping
 `PublishSingleFile` for both, which then changes the portable layout) or ship it as its own
 download. The current decision keeps the one-file extract-and-run promise for both.

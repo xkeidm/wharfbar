@@ -8,6 +8,8 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## [Unreleased]
 
+## [1.0.0-beta.9] — 2026-11-30
+
 ### Added
 
 - **WharfBeing is now part of the WharfBar project.** The user's digital-wellbeing tracker is
@@ -62,7 +64,7 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
   33 MB → 6.4 MB) and the installer compresses with `lzma2/ultra64`: the setup drops from 84.9 MiB
   to 55.9 MiB and the portable zip from 106.5 MiB to 73.0 MiB. With the vendored WharfBeing tracker
   in the same payload (each self-contained single-file exe carries its own .NET/WPF runtime) the
-  assets are **134.1 MiB setup / 171.4 MiB portable**; the alternatives are documented in
+  assets are **104.1 MiB setup / 140.3 MiB portable**; the alternatives are documented in
   [`docs/07-packaging-and-releases.md`](docs/07-packaging-and-releases.md#download-size).
   `build-release.ps1` now warns above 10 MB of wallpapers, publishes the tracker into
   `WharfBeing\`, fails clearly when it is missing, and normalizes a relative `-OutputRoot` so the
