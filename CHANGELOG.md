@@ -10,6 +10,13 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Changed
 
+- **The island panel's outer edge is softer.** The 1 px top-lit rim (up to 19 % white in dark,
+  same alpha as a black hairline in light) read as a drawn outline around the panel; it is now a
+  faint inner highlight (neutral 8 % → 3 %, tinted 18 % → 6 %) with a wider, lighter drop shadow
+  (blur 46, depth 12, 26 % opacity) and matching transparent padding, so the panel separates from
+  the desktop by light rather than a line. The detached pill's gap math follows the new pad
+  (`VerticalOffset=-12` = 20 DIP top pad − 8 DIP gap).
+
 - **The dock hover/sticky card rows drop the repeated app name.** Windows appends ` - <app>` to
   every window title (`Belgeler - Dosya Gezgini`), so a multi-window list repeated the app name on
   each row under a header that already names it; the rows now show the document/folder part
@@ -89,6 +96,13 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Changed
 
+- **The island panel's outer edge is softer.** The 1 px top-lit rim (up to 19 % white in dark,
+  same alpha as a black hairline in light) read as a drawn outline around the panel; it is now a
+  faint inner highlight (neutral 8 % → 3 %, tinted 18 % → 6 %) with a wider, lighter drop shadow
+  (blur 46, depth 12, 26 % opacity) and matching transparent padding, so the panel separates from
+  the desktop by light rather than a line. The detached pill's gap math follows the new pad
+  (`VerticalOffset=-12` = 20 DIP top pad − 8 DIP gap).
+
 - **The shell's own download is ~34 % smaller — the shipped payload is bigger because the tracker is
   now bundled.** WharfBar alone no longer carries the 12 unused WindowsDesktop satellite resource
   sets (`SatelliteResourceLanguages=en;tr`), the bundled wallpapers ship as 4:4:4 JPEGs at `-q:v 3`
@@ -152,6 +166,13 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Changed
 
+- **The island panel's outer edge is softer.** The 1 px top-lit rim (up to 19 % white in dark,
+  same alpha as a black hairline in light) read as a drawn outline around the panel; it is now a
+  faint inner highlight (neutral 8 % → 3 %, tinted 18 % → 6 %) with a wider, lighter drop shadow
+  (blur 46, depth 12, 26 % opacity) and matching transparent padding, so the panel separates from
+  the desktop by light rather than a line. The detached pill's gap math follows the new pad
+  (`VerticalOffset=-12` = 20 DIP top pad − 8 DIP gap).
+
 - **Idle footprint:** WharfBar now does almost nothing while it sits behind the desktop. Measured on
   the development machine, idle CPU fell from ~14 % of one core to ~0.3–0.8 %. The single biggest
   cause was the tray mirror's direct UI Automation read: it roots at the desktop and walks the whole
@@ -211,6 +232,13 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Changed
 
+- **The island panel's outer edge is softer.** The 1 px top-lit rim (up to 19 % white in dark,
+  same alpha as a black hairline in light) read as a drawn outline around the panel; it is now a
+  faint inner highlight (neutral 8 % → 3 %, tinted 18 % → 6 %) with a wider, lighter drop shadow
+  (blur 46, depth 12, 26 % opacity) and matching transparent padding, so the panel separates from
+  the desktop by light rather than a line. The detached pill's gap math follows the new pad
+  (`VerticalOffset=-12` = 20 DIP top pad − 8 DIP gap).
+
 - **The volume mixer shows the mute state on the application icon.** A muted session dims its icon
   to 45 % and draws a diagonal slash across it (a theme-following stroke), instead of leaving a
   full-brightness icon next to a disabled slider. An application whose icon cannot be read now
@@ -262,6 +290,13 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
   (`OnboardingConfigTests`).
 
 ### Changed
+
+- **The island panel's outer edge is softer.** The 1 px top-lit rim (up to 19 % white in dark,
+  same alpha as a black hairline in light) read as a drawn outline around the panel; it is now a
+  faint inner highlight (neutral 8 % → 3 %, tinted 18 % → 6 %) with a wider, lighter drop shadow
+  (blur 46, depth 12, 26 % opacity) and matching transparent padding, so the panel separates from
+  the desktop by light rather than a line. The detached pill's gap math follows the new pad
+  (`VerticalOffset=-12` = 20 DIP top pad − 8 DIP gap).
 
 - A **light/dark switch is now one coordinated crossfade of the whole shell.** Every top bar, dock,
   Settings, setup wizard and gallery surface is captured, the theme is swapped underneath, and the old
@@ -337,6 +372,13 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Changed
 
+- **The island panel's outer edge is softer.** The 1 px top-lit rim (up to 19 % white in dark,
+  same alpha as a black hairline in light) read as a drawn outline around the panel; it is now a
+  faint inner highlight (neutral 8 % → 3 %, tinted 18 % → 6 %) with a wider, lighter drop shadow
+  (blur 46, depth 12, 26 % opacity) and matching transparent padding, so the panel separates from
+  the desktop by light rather than a line. The detached pill's gap math follows the new pad
+  (`VerticalOffset=-12` = 20 DIP top pad − 8 DIP gap).
+
 - The top-bar brand logo **no longer opens the Launchpad**: left click now opens the logo menu (the same menu as right click, anchored under the icon; click elsewhere or press Esc to close). The Launchpad still opens from its dock tile and from the Windows key.
 
 ### Fixed
@@ -384,6 +426,13 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 - Dock window cards work for minimized windows as well: a minimized window is placed from its restored rectangle instead of the `-32000` iconic point, so it no longer falls out of the hover cards and the right-click `Windows` submenu. It shows the frame captured when WharfBar saw it minimize, otherwise the app icon with its title.
 
 ### Changed
+
+- **The island panel's outer edge is softer.** The 1 px top-lit rim (up to 19 % white in dark,
+  same alpha as a black hairline in light) read as a drawn outline around the panel; it is now a
+  faint inner highlight (neutral 8 % → 3 %, tinted 18 % → 6 %) with a wider, lighter drop shadow
+  (blur 46, depth 12, 26 % opacity) and matching transparent padding, so the panel separates from
+  the desktop by light rather than a line. The detached pill's gap math follows the new pad
+  (`VerticalOffset=-12` = 20 DIP top pad − 8 DIP gap).
 
 - Tray mirror clicks are now **cursor-free**: clicking a mirrored tray icon no longer moves the mouse pointer to the bottom edge. Left click replays `InvokePattern` on the button element cached with the mirror snapshot (double = two invokes), right click uses verified keyboard focus + the Menu key (`VK_APPS`, `Shift+F10` fallback), and the owner's popup is moved under the clicked icon. A cached UIA element keeps working while the hidden taskbar virtualizes its buttons — measured on 25H2 — so the common click needs no tray peek, no `ABM_SETSTATE` flip and no pointer input; if the element died, one bounded repair round unparks the tray, re-reads the buttons and replays the gesture. When the menu owner warps the pointer to its real tray icon to anchor its menu (measured 0–20 ms after the gesture), the jump is prevented with a short cursor clip (`TrayPointerGuard`, released after `ClipHoldMs = 150` ms) instead of undone afterwards. The mirrored icons stay stable: an empty read never clears a populated mirror, and the quiet hover-read that used to move the pointer to the bottom edge is gone — reads are gated state blips like the bootstrap one.
 - The screen picker overlay covers the whole monitor (was the work area) so the dock/top-bar strips no longer cut the loupe off.
@@ -453,6 +502,13 @@ ongoing work uses [GitHub Milestones](https://github.com/xkeidm/wharfbar/milesto
 - Open-source prep: CONTRIBUTING, Code of Conduct, issue / PR templates; public roadmap via GitHub Milestones.
 
 ### Changed
+
+- **The island panel's outer edge is softer.** The 1 px top-lit rim (up to 19 % white in dark,
+  same alpha as a black hairline in light) read as a drawn outline around the panel; it is now a
+  faint inner highlight (neutral 8 % → 3 %, tinted 18 % → 6 %) with a wider, lighter drop shadow
+  (blur 46, depth 12, 26 % opacity) and matching transparent padding, so the panel separates from
+  the desktop by light rather than a line. The detached pill's gap math follows the new pad
+  (`VerticalOffset=-12` = 20 DIP top pad − 8 DIP gap).
 
 - Dock model revised toward macOS-style groups: left reads taskbar `User Pinned` (and `dock.items`); right shows unpinned running apps; magnification ceiling 1.15×; Windows-style strip metrics.
 - Idle work quieted (dock window scans, stats polling) for lower background cost.

@@ -50,8 +50,8 @@ public class IslandPanelTintTests
                 flyout.PresentHub(tab, focus: false, crossfade: false);
 
                 Assert.Equal(Red, flyout.SurfaceTint);
-                // The joined pill's rim follows the same tint (alpha 0x55 = tinted top rim).
-                Assert.Equal(0x55, flyout.JoinRimColor.A);
+                // The rim follows the same tint (the tinted top alpha constant).
+                Assert.Equal(IslandFlyout.OutlineTopAlphaTinted, flyout.JoinRimColor.A);
                 Assert.Equal(Red.R, flyout.JoinRimColor.R);
                 Assert.Equal(Red.G, flyout.JoinRimColor.G);
                 Assert.Equal(Red.B, flyout.JoinRimColor.B);
@@ -75,7 +75,7 @@ public class IslandPanelTintTests
 
                 Assert.Null(flyout.SurfaceTint);
                 // Neutral rim color (no tint applied).
-                Assert.Equal(0x30, flyout.JoinRimColor.A);
+                Assert.Equal(IslandFlyout.OutlineTopAlphaNeutral, flyout.JoinRimColor.A);
             }
 
             flyout.DetachMedia();

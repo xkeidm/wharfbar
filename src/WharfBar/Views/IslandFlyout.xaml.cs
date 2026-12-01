@@ -88,8 +88,12 @@ public sealed partial class IslandFlyout : UserControl
     private DispatcherTimer? _timelineTimer;
     private bool _timelineArmed;
 
-    /// <summary>Transparent padding around the panel so the shadow is not clipped by the popup window.</summary>
-    internal const double ShadowPadDip = 24;
+    /// <summary>
+    /// Transparent horizontal padding around the panel (the popup's shadow room; also the
+    /// left-edge compensation in <c>AlignIslandPopup</c>). The top/bottom pads live on
+    /// <c>SurfaceRoot</c>'s margin and follow the soft shadow: 20 top / 36 bottom.
+    /// </summary>
+    internal const double ShadowPadDip = 32;
 
     /// <summary>Height of the concave fillets above the panel top edge.</summary>
     internal const double FilletDip = 10;
@@ -538,10 +542,10 @@ public sealed partial class IslandFlyout : UserControl
     /// rim reading does not jump where the fillet meets the pill side; <see cref="JoinRimColor"/>
     /// hands the same top color to the pill border (TopBarWindow) so the outline is continuous.
     /// </summary>
-    private const byte OutlineTopAlphaTinted = 0x55;
-    private const byte OutlineBottomAlphaTinted = 0x1A;
-    private const byte OutlineTopAlphaNeutral = 0x30;
-    private const byte OutlineBottomAlphaNeutral = 0x0C;
+    internal const byte OutlineTopAlphaTinted = 0x2E;
+    internal const byte OutlineBottomAlphaTinted = 0x10;
+    internal const byte OutlineTopAlphaNeutral = 0x14;
+    internal const byte OutlineBottomAlphaNeutral = 0x06;
 
     /// <summary>
     /// Top-lit rim on the neutral (untinted) surface. A white hairline is the dark-theme reading;

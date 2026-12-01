@@ -86,7 +86,7 @@ the panel: a standalone capsule with the **active tab's glyph** plus a collapse 
 (`IslandOpenChevron`, `IslandHub.Glyph` / `DisplayName`), 66 DIP wide with 10 DIP horizontal padding
 (the closed pill's 108 DIP style `MinWidth` is lifted for the open state), floating 8 DIP above the
 panel (`IslandDetachedGapDip`). The panel is therefore its own plain rounded surface
-(`IslandSilhouette.BuildPanel` — no fillets, no notch) and the popup opens at `VerticalOffset=-2`
++
 (panel top = pill bottom + 8) instead of the joined `-12`. Hovering the capsule turns the chevron half
 a circle (instant with `ClientAreaAnimation` off); a click still collapses the island. Opening/closing
 morphs the width and padding through the shared `AnimatePillWidth` pipeline (reduced-motion gated).

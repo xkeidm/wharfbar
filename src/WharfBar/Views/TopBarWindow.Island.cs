@@ -43,12 +43,13 @@ public partial class TopBarWindow
     private const double IslandDetachedGapDip = 8;
 
     /// <summary>
-    /// Popup offsets: the old joined layout tucked the panel under the pill (-12, with the concave
-    /// fillets); the detached layout leaves <see cref="IslandDetachedGapDip"/> between them
-    /// (-2 = -10 shadow pad + 8 gap).
+    /// Popup offsets are measured from the pill bottom; the panel sits <c>ShadowPadDip</c> down
+    /// inside the popup (the transparent shadow pad). The detached layout leaves
+    /// <see cref="IslandDetachedGapDip"/> between pill and panel (-12 = -20 shadow pad + 8 gap);
+    /// the joined value is kept for the retired joined path (-22 = -20 pad - 2 overlap).
     /// </summary>
-    private const double IslandJoinedPopupOffsetDip = -12;
-    private const double IslandDetachedPopupOffsetDip = -2;
+    private const double IslandJoinedPopupOffsetDip = -22;
+    private const double IslandDetachedPopupOffsetDip = -12;
 
     private const string GlyphClipboard = "\uE8C8";
     private const string GlyphMusic = "\uE90C";

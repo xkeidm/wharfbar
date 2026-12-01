@@ -214,7 +214,7 @@
     <Grid x:Name="HitSurface" Background="#01000000">
     <Grid x:Name="SurfaceRoot"
           HorizontalAlignment="Left"
-          Margin="24,10,24,24"
+          Margin="32,20,32,36"
           RenderTransformOrigin="0.5,0">
         <!-- Silhouette: shadowed fill + album tint + highlight outline, drawn in panel-local
              coordinates. Geometry may extend to negative y (fillets beside the pill); rendering
@@ -224,7 +224,8 @@
         <Canvas x:Name="SilhouetteLayer" IsHitTestVisible="False"
               HorizontalAlignment="Left" VerticalAlignment="Top">
             <Canvas.Effect>
-                <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.45" Color="Black" />
+                <!-- Soft, wide ambient shadow: no tight contact shadow, or the silhouette's edge reads as a hard cut-out against the desktop. The pad on SurfaceRoot leaves room for the blur. -->
+                <DropShadowEffect BlurRadius="46" ShadowDepth="12" Direction="270" Opacity="0.26" Color="Black" />
             </Canvas.Effect>
             <Path x:Name="SilhouetteFill" />
             <Path x:Name="SilhouetteTint" IsHitTestVisible="False" />
