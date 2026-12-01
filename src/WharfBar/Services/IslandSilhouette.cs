@@ -113,6 +113,8 @@ internal static class IslandSilhouette
         double h = Math.Max(1, panelHeight);
         double r = Math.Clamp(radius, 0, Math.Min(w, h) / 2d);
 
+        // The panel path runs clockwise (top edge rightwards, then down the right side), so its
+        // corner arcs sweep clockwise too; the joined path above runs the other way round.
         var o = new List<IslandPathStep>
         {
             new(IslandPathOp.Move, r, 0),
@@ -120,25 +122,25 @@ internal static class IslandSilhouette
         };
         if (r > 0)
         {
-            o.Add(new(IslandPathOp.Arc, w, r, r, false));
+            o.Add(new(IslandPathOp.Arc, w, r, r, true));
         }
 
         o.Add(new(IslandPathOp.Line, w, h - r));
         if (r > 0)
         {
-            o.Add(new(IslandPathOp.Arc, w - r, h, r, false));
+            o.Add(new(IslandPathOp.Arc, w - r, h, r, true));
         }
 
         o.Add(new(IslandPathOp.Line, r, h));
         if (r > 0)
         {
-            o.Add(new(IslandPathOp.Arc, 0, h - r, r, false));
+            o.Add(new(IslandPathOp.Arc, 0, h - r, r, true));
         }
 
         o.Add(new(IslandPathOp.Line, 0, r));
         if (r > 0)
         {
-            o.Add(new(IslandPathOp.Arc, r, 0, r, false));
+            o.Add(new(IslandPathOp.Arc, r, 0, r, true));
         }
 
         var fill = new List<IslandPathStep>(o) { new(IslandPathOp.Line, r, 0) };

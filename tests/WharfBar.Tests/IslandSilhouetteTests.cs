@@ -65,6 +65,21 @@ public class IslandSilhouetteTests
     }
 
     [Fact]
+    public void BuildPanel_CornerArcsSweepClockwise_LikeThePanelPath()
+    {
+        // The plain panel path runs clockwise (top edge rightwards, then down the right side). Its
+        // corner arcs must sweep the same way; a counter-clockwise arc turns the rounding inside out
+        // and the corners read as concave notches (the 2026-12-01 island "weird radius" bug).
+        IslandSilhouetteShape s = IslandSilhouette.BuildPanel(W, H, R);
+        Assert.All(
+            s.Outline.Where(step => step.Op == IslandPathOp.Arc),
+            step => Assert.True(step.Clockwise));
+        Assert.All(
+            s.Fill.Where(step => step.Op == IslandPathOp.Arc),
+            step => Assert.True(step.Clockwise));
+    }
+
+    [Fact]
     public void BuildPanel_ClampsTheRadiusToHalfTheShortEdge()
     {
         IslandSilhouetteShape s = IslandSilhouette.BuildPanel(40, 20, 30);

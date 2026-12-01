@@ -224,9 +224,11 @@
         <Canvas x:Name="SilhouetteLayer" IsHitTestVisible="False"
               HorizontalAlignment="Left" VerticalAlignment="Top">
             <Canvas.Effect>
-                <!-- Soft, wide ambient shadow: no tight contact shadow, or the silhouette's edge reads as a hard cut-out against the desktop. The pad on SurfaceRoot leaves room for the blur. -->
-                <DropShadowEffect BlurRadius="46" ShadowDepth="12" Direction="270" Opacity="0.26" Color="Black" />
+                <!-- A soft ambient shadow: enough to lift the sheet off the desktop, without the
+                     hard rim/edge look (the dock plate itself carries no shadow). -->
+                <DropShadowEffect BlurRadius="24" ShadowDepth="8" Direction="270" Opacity="0.18" Color="Black" />
             </Canvas.Effect>
+
             <Path x:Name="SilhouetteFill" />
             <Path x:Name="SilhouetteTint" IsHitTestVisible="False" />
             <Path x:Name="SilhouetteOutline" StrokeThickness="1" StrokeLineJoin="Round" />

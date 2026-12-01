@@ -39,17 +39,21 @@ public partial class TopBarWindow
     /// <summary>Horizontal padding of the open pill (the closed pill keeps the style's 16).</summary>
     private const double IslandOpenPillPadDip = 10;
 
-    /// <summary>Gap between the detached pill and the panel it controls.</summary>
-    private const double IslandDetachedGapDip = 8;
+    /// <summary>
+    /// Gap between the detached pill and the panel it controls: the bar is 30 DIP and the 24 DIP
+    /// capsule is centered in it, so 3 DIP puts the panel's square top edge on the bar's bottom
+    /// edge (the sheet hangs from the bar) without painting over the bar or leaving a visible gap.
+    /// </summary>
+    private const double IslandDetachedGapDip = 3;
 
     /// <summary>
     /// Popup offsets are measured from the pill bottom; the panel sits <c>ShadowPadDip</c> down
     /// inside the popup (the transparent shadow pad). The detached layout leaves
-    /// <see cref="IslandDetachedGapDip"/> between pill and panel (-12 = -20 shadow pad + 8 gap);
+    /// <see cref="IslandDetachedGapDip"/> between pill and panel (-17 = -20 shadow pad + 3 gap);
     /// the joined value is kept for the retired joined path (-22 = -20 pad - 2 overlap).
     /// </summary>
     private const double IslandJoinedPopupOffsetDip = -22;
-    private const double IslandDetachedPopupOffsetDip = -12;
+    private const double IslandDetachedPopupOffsetDip = IslandDetachedGapDip - 20;
 
     private const string GlyphClipboard = "\uE8C8";
     private const string GlyphMusic = "\uE90C";

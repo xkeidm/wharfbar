@@ -98,8 +98,15 @@ public sealed partial class IslandFlyout : UserControl
     /// <summary>Height of the concave fillets above the panel top edge.</summary>
     internal const double FilletDip = 10;
 
-    /// <summary>Panel corner radius.</summary>
-    internal const double CornerDip = 24;
+    /// <summary>
+    /// Plain-panel corner radius: the dock plate's 14 DIP (DockPlateMetrics.CornerRadiusDip) on all
+    /// four corners — the island is a sheet hanging from the bar, so it follows the dock's rounding
+    /// language instead of a big 24 DIP card radius.
+    /// </summary>
+    internal const double PanelCornerDip = DockPlateMetrics.CornerRadiusDip;
+
+    /// <summary>Corner radius of the retired joined silhouette (still used by its geometry path).</summary>
+    private const double JoinedCornerDip = 24;
 
     private double _pillWidthDip;
     private double _pillXDip;
@@ -494,8 +501,8 @@ public sealed partial class IslandFlyout : UserControl
         }
 
         IslandSilhouetteShape shape = _detached
-            ? IslandSilhouette.BuildPanel(w, h, CornerDip)
-            : IslandSilhouette.Build(w, h, _pillXDip, _pillWidthDip, CornerDip, FilletDip);
+            ? IslandSilhouette.BuildPanel(w, h, PanelCornerDip)
+            : IslandSilhouette.Build(w, h, _pillXDip, _pillWidthDip, JoinedCornerDip, FilletDip);
         StreamGeometry fill = IslandSilhouetteGeometry.Create(shape.Fill, filled: true);
         SilhouetteFill.Data = fill;
 
