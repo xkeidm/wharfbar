@@ -1331,13 +1331,7 @@ public partial class TopBarWindow : Window
         _volumeAvailable = snapshot.IsAvailable;
         if (snapshot.IsAvailable)
         {
-            VolumeGlyph.Text = snapshot.IsMuted || snapshot.Percent == 0
-                ? "\uE74F" // Mute
-                : snapshot.Percent < 33
-                    ? "\uE992" // Volume0 / low
-                    : snapshot.Percent < 66
-                        ? "\uE993"
-                        : "\uE767"; // Volume3
+            VolumeGlyph.Text = SpeakerGlyph.For(snapshot.Percent, snapshot.IsMuted);
 
             string tip = snapshot.IsMuted
                 ? Strings.Island_VolumeMuted

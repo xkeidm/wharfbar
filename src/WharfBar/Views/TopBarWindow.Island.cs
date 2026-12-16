@@ -1420,7 +1420,7 @@ public partial class TopBarWindow
         IslandGlyph.Text = snap.Face switch
         {
             IslandPillFace.NowPlaying => GlyphMusic,
-            IslandPillFace.Volume => VolumeHudGlyph(snap.MeterPercent, snap.MeterMuted),
+            IslandPillFace.Volume => SpeakerGlyph.For(snap.MeterPercent, snap.MeterMuted),
             IslandPillFace.Brightness => GlyphBrightness,
             IslandPillFace.Battery => ResolveBatteryGlyph(_engine.Status.Snapshot),
             IslandPillFace.Drop => GlyphDrop,
@@ -1830,21 +1830,6 @@ public partial class TopBarWindow
         };
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, anim);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
-    }
-
-    private static string VolumeHudGlyph(int percent, bool muted)
-    {
-        if (muted || percent <= 0)
-        {
-            return "\uE74F";
-        }
-
-        if (percent < 33)
-        {
-            return "\uE992";
-        }
-
-        return percent < 66 ? "\uE993" : "\uE767";
     }
 
     private void SyncIslandPopup(IslandPresenceView snap, bool focusMusic)
