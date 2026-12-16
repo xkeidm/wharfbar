@@ -201,7 +201,7 @@ public sealed partial class IslandFlyout : UserControl
     internal void ApplyHubLayout(IslandHubLayout layout)
     {
         bool rail = layout == IslandHubLayout.Rail;
-        StackPanel host = rail ? RailTabs : HubTabs;
+        Panel host = rail ? RailTabs : HubTabs;
         _hubLayout = layout;
 
         foreach ((IslandHubTab _, Button button) in TabButtons().ToList())
@@ -213,6 +213,25 @@ public sealed partial class IslandFlyout : UserControl
             }
 
             button.Style = (Style)FindResource(rail ? "IslandRailTab" : "IslandSegmentTab");
+            if (rail)
+            {
+                button.HorizontalAlignment = HorizontalAlignment.Center;
+                button.VerticalAlignment = VerticalAlignment.Center;
+            }
+            else
+            {
+                button.ClearValue(FrameworkElement.HorizontalAlignmentProperty);
+                button.ClearValue(FrameworkElement.VerticalAlignmentProperty);
+            }
+        }
+
+        if (rail)
+        {
+            LayoutRailRows();
+        }
+        else
+        {
+            RailTabs.RowDefinitions.Clear();
         }
 
         SegmentedHost.Visibility = rail ? Visibility.Collapsed : Visibility.Visible;
@@ -220,6 +239,28 @@ public sealed partial class IslandFlyout : UserControl
         FlyoutRoot.Width = rail ? 560 : 480;
         UpdateTabChrome(CurrentHubTab);
         LayoutHubTabs(animateIndicator: false);
+    }
+
+    /// <summary>
+    /// Gives every visible rail tab its own equal (<c>*</c>) row. The rail stretches with the body,
+    /// so a plain stack left the plate full of empty space under the last icon when the body was
+    /// taller than the eight 32 DIP tabs; star rows spread the icons over the whole rail instead.
+    /// Hidden tabs keep no row (their flag is off, see <see cref="ApplyTabVisibility"/>).
+    /// </summary>
+    private void LayoutRailRows()
+    {
+        RailTabs.RowDefinitions.Clear();
+        int row = 0;
+        foreach ((IslandHubTab _, Button button) in TabButtons())
+        {
+            if (button.Visibility != Visibility.Visible)
+            {
+                continue;
+            }
+
+            RailTabs.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            Grid.SetRow(button, row++);
+        }
     }
 
     /// <summary>Refreshes the segmented underline (the strip itself centers itself in the Grid).</summary>
@@ -394,8 +435,15 @@ public sealed partial class IslandFlyout : UserControl
                 : Visibility.Collapsed;
         }
 
-        // Icon-only tabs: no label folding to schedule. Re-center the segmented row (the visible
-        // set changed its width) and refresh the active underline for the new set.
+        // The rail's row set follows the visible tabs (one equal row each); the segmented row
+        // re-centers itself because the visible set changed its width.
+        if (_hubLayout == IslandHubLayout.Rail)
+        {
+            LayoutRailRows();
+        }
+
+        // Icon-only tabs: no label folding to schedule. Re-center the segmented row and refresh
+        // the active underline for the new set.
         LayoutHubTabs(animateIndicator: false);
     }
 

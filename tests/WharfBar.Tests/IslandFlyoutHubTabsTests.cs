@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using WharfBar.Services;
 using WharfBar.Views;
@@ -85,6 +86,61 @@ public class IslandFlyoutHubTabsTests
             Assert.Same(flyout.HubTabs, flyout.TabClipboard.Parent);
             Assert.Same(flyout.HubTabs, flyout.TabBeing.Parent);
             Assert.Equal(480d, flyout.FlyoutRoot.Width, 3);
+        });
+    }
+
+    /// <summary>
+    /// The rail plate stretches with the body (the hub row is <c>*</c>), so every visible tab owns
+    /// one equal (star) row and the icons spread over the plate's height. A plain stack kept the
+    /// icons at the top and left the bottom of the rail empty whenever the body was taller than
+    /// the eight 32 DIP tabs (reported with the music body open).
+    /// </summary>
+    [Fact]
+    public void ApplyHubLayout_Rail_GivesEveryVisibleTabAnEqualStarRow()
+    {
+        RunSta(() =>
+        {
+            var flyout = new IslandFlyout();
+            flyout.SetClipboardChrome(available: true);
+            flyout.ApplyHubLayout(IslandHubLayout.Rail);
+
+            Button[] tabs =
+            [
+                flyout.TabClipboard,
+                flyout.TabWallpaper,
+                flyout.TabMusic,
+                flyout.TabShelf,
+                flyout.TabPrompter,
+                flyout.TabCamera,
+                flyout.TabColor,
+                flyout.TabBeing,
+            ];
+
+            Assert.Equal(
+                tabs.Count(t => t.Visibility == Visibility.Visible),
+                flyout.RailTabs.RowDefinitions.Count);
+            Assert.All(
+                flyout.RailTabs.RowDefinitions,
+                row => Assert.Equal(new GridLength(1, GridUnitType.Star), row.Height));
+
+            int expectedRow = 0;
+            foreach (Button tab in tabs)
+            {
+                if (tab.Visibility != Visibility.Visible)
+                {
+                    continue;
+                }
+
+                Assert.Equal(expectedRow, Grid.GetRow(tab));
+                expectedRow++;
+            }
+
+            // A soft tab switched off while the panel is in rail mode rebuilds the row set too, so
+            // the remaining icons keep sharing the plate instead of leaving the freed row behind.
+            int before = flyout.RailTabs.RowDefinitions.Count;
+            flyout.SetColorPickerTabVisible(false);
+            Assert.Equal(Visibility.Collapsed, flyout.TabColor.Visibility);
+            Assert.Equal(before - 1, flyout.RailTabs.RowDefinitions.Count);
         });
     }
 

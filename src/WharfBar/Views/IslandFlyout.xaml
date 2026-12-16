@@ -356,13 +356,16 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <!-- Rail layout: icon-only vertical tabs left of the body; the active item gets the
-                 accent border. Labels stay folded; the body gets the rest of the panel. -->
+                 accent border. Labels stay folded; the body gets the rest of the panel. The tabs
+                 sit in one star row each (built in IslandFlyout.LayoutRailRows) so the icon column
+                 fills the plate's height evenly instead of stacking at the top and leaving the
+                 bottom of the rail empty when the body is taller than eight icons. -->
             <Border x:Name="RailHost" Grid.Column="0" Width="54" Margin="0,0,12,0" Padding="0,4"
                     CornerRadius="12" Visibility="Collapsed"
                     Background="{DynamicResource ControlFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                     BorderThickness="1">
-                <StackPanel x:Name="RailTabs" Orientation="Vertical" HorizontalAlignment="Center" />
+                <Grid x:Name="RailTabs" HorizontalAlignment="Center" />
             </Border>
 <Grid x:Name="BodyHost" Grid.Column="1" ClipToBounds="True">
             <!-- The album tint lives in SilhouetteLayer (it follows the panel outline); the body
