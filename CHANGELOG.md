@@ -28,6 +28,10 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Changed
 
+- **The island's now-playing pill hugs its content.** The capsule shows only the album cover (or the
+  `E8D6` MusicNote fallback) and the track name, both centered; it grows with the name up to a
+  **200 DIP cap**, where a longer title ellipsizes instead of spilling out of the pill. A short title
+  no longer leaves an empty tail on the right.
 - **The dock hover/sticky card rows drop the repeated app name.** Windows appends ` - <app>` to
   every window title (`Belgeler - Dosya Gezgini`), so a multi-window list repeated the app name on
   each row under a header that already names it; the rows now show the document/folder part
@@ -36,6 +40,15 @@ as described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Fixed
 
+- **The island pill no longer keeps the open panel's collapse chevron.** Closing the island left the
+  chevron in the closed capsule; it is not part of the width math, so it sat in front of the cover
+  and pushed the title out of the pill (the text looked clipped at the capsule edge). A media update
+  while the panel was open also painted the cover over the icon-only open pill. The closed face now
+  clears the chevron and the media push respects the icon-only state.
+- **The volume speaker glyph follows the level again.** The old mapping jumped from one wave
+  straight to three, so mid levels looked wrong and a 0 % level painted the mute glyph even when the
+  device was not muted; it now uses the four Segoe wave states (`E992`–`E995`) with `E74F` for mute,
+  in the island HUD and the right-strip volume item.
 - **The dock's window card no longer mixes with the background.** The card used the translucent
   `ControlFillColorSecondaryBrush`, so the wallpaper bled through it and a light card over a busy
   background turned muddy; it is now an opaque theme surface (`ApplicationBackgroundBrush`) with a

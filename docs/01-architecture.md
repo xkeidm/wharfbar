@@ -124,7 +124,7 @@ IslandFlyout.xaml(.cs) # Island hub panel: icon-only tab strip (segmented row or
  ShellIcon.cs # IShellItemImageFactory + SHGetFileInfo icon extraction / Destroy
  TaskbarNative.cs # Shell_TrayWnd + ABM_GETSTATE/SETSTATE wrapper
  ProcessIntegrity.cs # token integrity RID; below medium → restricted-launch warning (UIPI cannot drive the shell)
- SendInputKeys.cs # Win+B / Win+N / Win+P / Space / Enter
+ SendInputKeys.cs # Win+B / Win+P / Space / Enter
  TrayOverflowNative.cs # overflow window / TrayNotifyWnd chevron / Win+B
  TrayToolbar.cs # real tray toolbar TB_* reader + click forward (ADR-009)
  WindowEnumeration.cs # EnumWindows candidates (Shell_TrayWnd and similar excluded)
@@ -244,7 +244,6 @@ IslandFlyout.xaml(.cs) # Island hub panel: icon-only tab strip (segmented row or
  TrayUiaGesture.cs # PURE click→UIA gesture map (left = Invoke, double = two invokes, right = focus + Menu key); no physical click exists
  TrayCursorWarp.cs # PURE rule: has the pointer been warped into the tray-anchor band (the escape-undo check); a user-moved pointer is never touched
  TrayPointerGuard.cs # prevention: a `ClipCursor` box (`ClipMarginPx = 6`) armed just before the Menu key, released after `ClipHoldMs = 150` ms, plus a short escape watcher
- NotificationCenterInvoker.cs # Win+N
  App.xaml(.cs) # Startup: restricted-launch guard → taskbar hide → TopBar + Dock + tray → first-run setup wizard
  app.manifest # PerMonitorV2 + longPathAware + asInvoker
  WharfBar.csproj
@@ -272,7 +271,7 @@ The island (clipboard history + dropped files) is ADR-010.
 
 | Component | Job |
 |---------|--------|
-| `TopBarWindow` | AppBar; **brand logo: left click and right click both open the app menu**; **island in the center** (`IslandPill` + `IslandPopup`); right cluster; quick settings; `dateTime` + `notifications` (Win+N); `controlCenter` → QS Main; `volume` → QS Mixer; `brightness` → `BrightnessFlyout`; `media` → `MediaFlyout` (hidden when there is no session); `network` → QS Network |
+| `TopBarWindow` | AppBar; **brand logo: left click and right click both open the app menu**; **island in the center** (`IslandPill` + `IslandPopup`); right cluster; quick settings; `dateTime` + `notifications` (in-shell `ClockPanelFlyout`); `controlCenter` → QS Main; `volume` → QS Mixer; `brightness` → `BrightnessFlyout`; `media` → `MediaFlyout` (hidden when there is no session); `network` → QS Network |
 | `QuickSettingsFlyout` | Win11-style quick settings (tiles / volume mixer / network). Page changes in an open panel are a 220 ms slide+fade (`QuickSettingsPageMotion`); there is none on the first open — ADR-006. Tiles/pages are filtered by `QuickSettingsCapabilityFilter` from `SystemCapabilitiesService` (`SystemCapabilityDetector`), so Wi-Fi/Bluetooth/projection/battery UI is hidden when the hardware is absent (fail-open probe; a radio that is only switched off keeps its tile) |
 | `SystemCapabilitiesService` | Lazy hardware probe (startup, QS open, Settings → Top bar, `WM_DISPLAYCHANGE`, 20 s gate; runs on the thread pool and publishes to the UI): Wi-Fi = `WlanApi` interface enumeration + `Wireless80211` NIC fallback, Bluetooth = WinRT `Radio.GetRadiosAsync`, battery = `GetSystemPowerStatus`, projection = `QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS)` path count with a `GetSystemMetrics(SM_CMONITORS)` fallback. A failed probe is `Unknown` = everything available (never hide working hardware) |
 | `BrightnessFlyout` | Monitorian-style monitor brightness popover (master slider + independent monitor cards) |
@@ -318,7 +317,6 @@ The island (clipboard history + dropped files) is ADR-010.
 | `VolumeService` / `AudioEndpointVolume` | Default render-endpoint volume / mute (Core Audio) + a **read-only** default capture-endpoint mute read (`TryGetCaptureMute`; the island camera body's Microphone row — no write method) |
 | `AudioMixerService` / `CoreAudioDevices` / `CoreAudioSessions` | A single device + dropdown + application session volumes (ADR-006) |
 | `QuickSettingsService` | Network detail, WinRT radio, Settings URI / Win+P |
-| `NotificationCenterInvoker` | Native notification center (`Win+N`) |
 | `AppBar` | `ABM_NEW` / `QUERYPOS` / `SETPOS` / `REMOVE`; no SETPOS on the same rect; `ABN_*` dispatch; re-registration |
 | `AppBarPlacement` | QUERYPOS no-op, approved-rect clamp, dock auto-hide Y range |
 | `NativeMethods` | Raw `DllImport` + structs + constants; `internal`, not called directly from the UI |

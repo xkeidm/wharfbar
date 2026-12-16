@@ -99,6 +99,11 @@ the tooltip and the automation name — so all eight tabs fit; the old labeled s
 `segmented` (default) puts them in a rounded segmented control above the body with a sliding accent
 underline under the active tab; `rail` moves them to a 54 DIP vertical icon rail on the left and widens
 the panel to 560 DIP (the active item gets the accent ring); the body column is otherwise unchanged.
+The rail stretches with the body, so the rail tabs sit in one equal (`*`) row each
+(`IslandFlyout.LayoutRailRows`) and the icon column spreads over the plate's height — a plain stack
+kept the icons at the top and left the bottom of the rail empty whenever the body was taller than the
+eight 32 DIP tabs; the row set follows the visible tabs, so switching a soft tab off re-shares the
+plate instead of leaving a hole.
 Settings → Island (`Sekme düzeni`) picks the layout and the panel applies it on the next open
 (`IslandFlyout.ApplyHubLayout` re-hosts the same buttons).
 
@@ -180,17 +185,30 @@ about **108 DIP** when idle — `IslandIdleDip`; a visible satellite grows it a 
 `ControlFillColorSecondaryBrush` and the pill grows by ~4 DIP. Keyboard focus turns the stroke into the accent brush.
 The same resources resolve in light and dark theme. Glyphs are Segoe MDL2 / Fluent (`AppIconFontFamily`).
 Width changes take ~200 ms `CubicEase`. While `SystemParameters.ClientAreaAnimation` is off,
-width, hover scale, and crossfade duration are 0. Idle width is the base; the track name,
-the meter, and the satellites grow on top of it. The track-name ceiling also counts the satellite chrome
-(`IslandPresence.TitleMaxWidth`).
+width, hover scale, and crossfade duration are 0. Idle width is the base; the meter and the
+satellites grow on top of it, and the other title faces (clip, drop, Bluetooth, camera) grow with
+their measured text. **Now playing is capped:** the capsule hugs the cover + track name (both stay
+centered) and only grows to **200 DIP** (`IslandNowPlayingDip`, title slot
+`IslandNowPlayingTitleDip` = 144); a title longer than the slot ellipsizes at the cap, so the pill
+never outgrows the bar. The track-name ceiling still counts the satellite chrome
+(`IslandPresence.TitleMaxWidth`), so on a narrow bar the cap is clamped instead of colliding with the
+left stats or the right strip.
 
 - **Idle:** clipboard glyph (`E8C8`) + `island.idleLabel`. Default `clipboard` → **`Clipboard`**.
   `lastClip` → a 40-character preview of the last text record (if empty, `Clipboard` again). After
   150 ms of hover the same `IslandPopup` opens with the clipboard body (a short empty state if there is no record).
   About 300 ms after the pointer leaves. A click pins it. **Drag-and-drop** is only on the primary pill (`AllowDrop`).
-- **Now playing** (`island.musicPresence`, default `persistent`): the pill widens into a note (`E90C`)
-  + a single-line track name. When SMTC provided a thumbnail, the note is replaced by a 16 DIP rounded cover thumbnail (`IslandCoverThumb`, corner 4; only on the now-playing face, otherwise the glyph). There is no equalizer and no satellite on this face — the pill is cover/thumb + title only. The name is clipped with `IslandPresence.TitleMaxWidth` so it does not touch the left stats
-  or the right strip. With `island.colorMode` = `album` the capsule itself takes a subtle cover tint (the
+- **Now playing** (`island.musicPresence`, default `persistent`): the pill widens into a capsule
+  that shows only the cover and the track name. When SMTC provided a thumbnail, the leading
+  slot is a 16 DIP rounded cover thumbnail (`IslandCoverThumb`, corner 4); without one it is the
+  `E8D6` MusicNote glyph (`E90C` is the "Switch" glyph, not a note — it read as a broken toggle).
+  There is no equalizer and no satellite on this face. The capsule hugs the content — the cover and
+  the name are centered — and is capped at 200 DIP: the title fills its slot up to
+  `IslandNowPlayingTitleDip` and is ellipsized there, so a long title never spills out of the pill
+  and a short one does not leave an empty tail. The open-panel collapse chevron belongs to the
+  icon-only open pill only: the closed face clears it on every paint, and a media push while the
+  panel is open does not paint the cover over the open pill (`ApplyIslandContentChrome` returns
+  while `_islandPillIconOnly`). With `island.colorMode` = `album` the capsule itself takes a subtle cover tint (the
   joined pill takes the panel's top color — see **Color**), so the indicator reads as the album; idle and
   `neutral`/`system` keep the theme fill. After 150 ms of hover the music panel opens;
   about 300 ms after the pointer leaves (a pointer resting on the pill, or on the popup's transparent pad, keeps it open — see the hover note above). A click pins the panel. When the session ends the pill is idle. The chip tooltip, if SMTC
@@ -199,12 +217,15 @@ the meter, and the satellites grow on top of it. The track-name ceiling also cou
   opens the same panel for ~2.5 s. A click during that time pins it.
 - **Volume / brightness / battery:** while the mixer or brightness panel is not open, an incoming change
   turns the pill into an icon + meter for ~1.6 s (`AccentFillColorDefaultBrush`), then it returns to the previous pill.
+  The speaker glyph follows the level (`SpeakerGlyph`: mute `E74F`; 0 % `E992`; one/two/three waves
+  `E993`/`E994`/`E995` for 1–32 / 33–66 / 67–100) — the old mapping skipped the two-wave state and
+  painted the mute glyph at 0 %. The same helper paints the right-strip volume item.
   A volume click opens the mixer, a brightness click opens the brightness flyout. The battery has no panel;
   the tooltip includes the percent. The battery appears when it is plugged in and once the percent drops below the threshold.
   The threshold is `island.lowBatteryPercent` (default 20, accepted 5–50). In island settings, `Low battery threshold`.
   When the threshold changes, the next drop can fire once again.
 - **New copy / file drop:** a text face for a short time. There is no pulse on every copy; a successful drop gets the swallow micro-motion above.
-- **Satellites:** HUD faces only, at most two, `FirstSatellite` / `SecondSatellite`. Music is `E90C`, clipboard is `E8C8`.
+- **Satellites:** HUD faces only, at most two, `FirstSatellite` / `SecondSatellite`. Music is `E8D6`, clipboard is `E8C8`.
   A now-playing pill has no satellite. HUD + persistent music + the clipboard surface shows both (music, then clipboard). There is no clipboard satellite on the secondary bar. `transient` music is not a satellite. The same kind is not repeated.
   A click calls `ClickSatellite` and does not fall through to the pill click. While the pill is focused, Left/Right walks the selection among the visible satellites; the selected satellite has an accent stroke. Enter opens the selected satellite. If nothing is selected, Enter and Space are the pill's own click.
 
@@ -307,14 +328,42 @@ The strip keeps its hit area, hand cursor and status-drag slot; only the region-
 | id | Surface | Click behavior |
 |----|---------|----------------|
 | `trayOverflow` | `Hidden icons` (glyph `E70E`) | WharfBar pill (icon only); Windows overflow from inside it (Win+B) |
-| `dateTime` | clock+date on one line; abbreviations follow resolved UI culture (`config.language` → `LocalizationService`) | `ClockPanelFlyout`: notification text + month calendar |
-| `notifications` | bell glyph `EA8F` | Win+N (notification center) |
+| `dateTime` | clock+date on one line; abbreviations follow resolved UI culture (`config.language` → `LocalizationService`) | in-shell `ClockPanelFlyout` (clock + notifications + month calendar) |
+| `notifications` | bell glyph `EA8F` | the same in-shell `ClockPanelFlyout` (notifications section) |
 | `controlCenter` | quick settings glyph `E9CE` | `QuickSettingsFlyout` → **Main** tab |
-| `volume` | volume glyph `E767` | `QuickSettingsFlyout` → **Mixer** tab |
+| `volume` | level speaker glyph (`SpeakerGlyph`: mute `E74F`, 0 % `E992`, waves `E993`–`E995`) | `QuickSettingsFlyout` → **Mixer** tab |
 | `brightness` | sun glyph `E706` | `BrightnessFlyout` (monitor cards, DDC/CI + WMI) |
 | `media` | music-note glyph `E90B` | `MediaFlyout` (art + title/artist + controls + session picker); hidden when there is no session |
 | `network` | network glyph `E701` | `QuickSettingsFlyout` → **Network** tab |
 | `battery` | battery glyph + percent text | none (display only) |
+
+### Clock panel (`ClockPanelFlyout`, in-shell)
+
+The clock and the bell both open the same in-shell panel; **WharfBar never opens the Windows
+notification center / calendar while it runs** — that shell flyout pulls the hidden taskbar back on
+screen (measured; the shell also offers no API to open it, and Win+N is a no-op on 25H2), so its
+content is replaced in-shell instead.
+
+Layout: a 340 DIP panel with a large live time + long date header, the **notifications** section
+(digest of recent toasts via `UserNotificationListener` + `NotificationDigest`, rounded hoverable
+cards, count chip, honest empty/denied states) and a **month calendar** (chevron month navigation,
+weekday header, accent "today" pill, and a `Today` chip that appears only while browsing another
+month). Left/Right walks the months from the keyboard.
+
+Motion (`ClockPanelMotion`, all reduced-motion gated: every duration/offset is zero with
+`SystemParameters.ClientAreaAnimation` off):
+- on open the header, notifications and calendar sections rise + fade in staggered (0/30/60 ms);
+- a month change slides the day grid in from the direction of travel (±18 DIP, 170 ms `CubicEase`
+  out) while the title crossfades, so next/previous read directionally; `Today` jumps back the same
+  way;
+- day cells lift to 1.06× under the pointer over a theme-brush hover wash (90 ms) and dip to 0.92× on
+  press (60 ms, auto-reverse); the today pill is painted through live accent resources so a
+  theme/accent swap follows;
+- notification rows fade/rise in one after another as the read completes (26 ms stagger, capped at six
+  rows), and get the same animated hover wash.
+
+No nested popup, and the panel keeps the shared flyout open/close slide from the bar
+(`AnimateFlyoutOpen`/`Close`).
 
 ## Tray pill
 
