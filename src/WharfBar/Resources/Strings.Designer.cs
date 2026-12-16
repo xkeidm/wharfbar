@@ -1603,6 +1603,12 @@ namespace WharfBar.Resources {
             }
         }
 
+        public static string Clock_Today {
+            get {
+                return ResourceManager.GetString("Clock_Today", resourceCulture);
+            }
+        }
+
         public static string Clock_OpenNotificationCenter {
             get {
                 return ResourceManager.GetString("Clock_OpenNotificationCenter", resourceCulture);

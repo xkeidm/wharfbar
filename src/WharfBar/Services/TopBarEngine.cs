@@ -23,7 +23,6 @@ internal sealed class TopBarEngine : IDisposable
     internal MediaSessionService Media { get; }
     internal TrayMirrorService TrayMirror { get; }
     internal TrayOverflowInvoker TrayOverflow { get; }
-    internal NotificationCenterInvoker Notifications { get; }
     internal SystemStatsService SystemStats { get; }
     internal WharfBeingService WharfBeing { get; }
 
@@ -44,7 +43,6 @@ internal sealed class TopBarEngine : IDisposable
             ?? Dispatcher.CurrentDispatcher;
 
         TrayOverflow = new TrayOverflowInvoker(taskbar);
-        Notifications = new NotificationCenterInvoker();
         Status = new StatusService();
         Volume = new VolumeService();
         Mixer = new AudioMixerService(Volume);

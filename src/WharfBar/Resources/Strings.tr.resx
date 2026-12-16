@@ -688,6 +688,7 @@ Diskteki dosya kopyaları silinmez; onları ayrıca “Bırakılan dosyaları si
   <data name="Qs_TurnOffAirplane" xml:space="preserve"><value>Uçak modunu kapatın</value></data>
   <data name="Qs_NetworkUnavailable" xml:space="preserve"><value>Ağ kullanılamıyor</value></data>
   <data name="Qs_NetworkConnected" xml:space="preserve"><value>Ağ bağlı</value></data>
+  <data name="Clock_Today" xml:space="preserve"><value>Bugün</value></data>
   <data name="Clock_Notifications" xml:space="preserve"><value>Bildirimler</value></data>
   <data name="Clock_OpenNotificationCenter" xml:space="preserve"><value>Bildirim merkezini aç</value></data>
   <data name="Clock_PreviousMonth" xml:space="preserve"><value>Önceki ay</value></data>

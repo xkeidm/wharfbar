@@ -325,7 +325,6 @@ public partial class TopBarWindow : Window
         WharfBeingButton.MouseRightButtonUp += OnWharfBeingRightClick;
         DateTimeButton.PreviewMouseLeftButtonUp += OnDateTimeClick;
         NotificationsButton.PreviewMouseLeftButtonUp += OnNotificationsClick;
-        ClockPanelHost.OpenCenterRequested += OnClockPanelOpenCenter;
 
         PreviewMouseDown += OnTopBarPreviewMouseDown;
         PreviewMouseRightButtonDown += OnTopBarPreviewMouseDown;
@@ -857,21 +856,15 @@ public partial class TopBarWindow : Window
         ToggleClockPanel();
     }
 
+    /// <summary>
+    /// The bell opens the same in-shell clock panel. WharfBar never opens the Windows notification
+    /// center while it runs: that pulls the hidden taskbar back on screen for its flyout — the
+    /// panel's notifications section is the in-shell replacement.
+    /// </summary>
     private void OnNotificationsClick(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        CloseFlyouts();
-        _ = Dispatcher.BeginInvoke(
-            DispatcherPriority.Input,
-            new Action(() => _engine.Notifications.TryOpen()));
-    }
-
-    private void OnClockPanelOpenCenter(object? sender, EventArgs e)
-    {
-        CloseClockPanel(animate: false);
-        _ = Dispatcher.BeginInvoke(
-            DispatcherPriority.Input,
-            new Action(() => _engine.Notifications.TryOpen()));
+        ToggleClockPanel();
     }
 
     private void ToggleClockPanel()

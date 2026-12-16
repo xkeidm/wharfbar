@@ -685,6 +685,7 @@ File copies on disk are not deleted; you need to remove them separately with “
   <data name="Qs_TurnOffAirplane" xml:space="preserve"><value>Turn off airplane mode</value></data>
   <data name="Qs_NetworkUnavailable" xml:space="preserve"><value>Network unavailable</value></data>
   <data name="Qs_NetworkConnected" xml:space="preserve"><value>Network connected</value></data>
+  <data name="Clock_Today" xml:space="preserve"><value>Today</value></data>
   <data name="Clock_Notifications" xml:space="preserve"><value>Notifications</value></data>
   <data name="Clock_OpenNotificationCenter" xml:space="preserve"><value>Open notification center</value></data>
   <data name="Clock_PreviousMonth" xml:space="preserve"><value>Previous month</value></data>
