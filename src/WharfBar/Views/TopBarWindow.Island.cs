@@ -26,6 +26,25 @@ public partial class TopBarWindow
     // Centered slot outside the title: pill margin 24+24, padding 16+16, glyph, title gap.
     private const double IslandTitleChromeDip = 104;
 
+    /// <summary>
+    /// Upper bound of the now-playing capsule (cover/note + title slot). The capsule hugs the
+    /// content — a short track name gives a short pill with the cover and the name centered — and
+    /// only reaches this width when the title fills the slot; longer titles ellipsize there. The
+    /// bar's own space limit (<see cref="IslandPresence.TitleMaxWidth"/>) can clamp it further.
+    /// </summary>
+    private const double IslandNowPlayingDip = 200;
+
+    /// <summary>Title slot at the capsule's upper bound: the cap minus pad, glyph and title gap.</summary>
+    private const double IslandNowPlayingTitleDip = IslandNowPlayingDip - (IslandPadDip + IslandGlyphDip + 8);
+
+    /// <summary>
+    /// Slack added to a measured title slot. A <see cref="TextBlock"/> whose MaxWidth is exactly the
+    /// measured text width drops whole glyphs and paints an ellipsis ("Dracula" → "Dracu..."): the
+    /// trimmer needs a sub-pixel of room for the last advance. Two DIP is invisible on the pill and
+    /// keeps the text whole; a title that really is too long still ellipsizes at the cap.
+    /// </summary>
+    private const double IslandTitleFitDip = 2;
+
     /// <summary>Grid margin on each side. Counted so the title ellipsizes before the chip meets a cluster.</summary>
     private const double IslandContentInsetDip = 10;
     private const double IslandSatelliteDip = 24;
@@ -56,7 +75,8 @@ public partial class TopBarWindow
     private const double IslandDetachedPopupOffsetDip = IslandDetachedGapDip - 20;
 
     private const string GlyphClipboard = "\uE8C8";
-    private const string GlyphMusic = "\uE90C";
+    // MusicNote (not E90C, which is the "Switch" glyph and read as a broken toggle in the pill).
+    private const string GlyphMusic = "\uE8D6";
     private const string GlyphBrightness = "\uE706";
     private const string GlyphDrop = "\uE8A5";
     private const string GlyphDragTarget = "\uE73E";
@@ -134,6 +154,9 @@ public partial class TopBarWindow
     private bool _islandPillIconOnly;
     private string? _islandTip;
     private string _faceTitle = string.Empty;
+    // The cached title layout belongs to the now-playing capsule (capped) or to a measured title
+    // face. A face swap can reuse the same text, so the mode is cached too.
+    private bool _faceCappedTitle;
     private double _faceBar = double.NaN;
     private double _faceLeft = double.NaN;
     private double _faceRight = double.NaN;
@@ -1384,6 +1407,13 @@ public partial class TopBarWindow
             return;
         }
 
+        // The detached open pill is icon-only (tab glyph + chevron); a media push must not paint
+        // the cover over it or the open capsule turns into a stray cover beside the chevron.
+        if (_islandPillIconOnly)
+        {
+            return;
+        }
+
         MediaSnapshot snapshot = _engine.Media.Snapshot;
         bool showCover = face == IslandPillFace.NowPlaying && snapshot.Thumbnail is not null;
         IslandCoverImage.Source = showCover ? snapshot.Thumbnail : null;
@@ -1414,6 +1444,14 @@ public partial class TopBarWindow
         {
             ApplyIslandOpenPill(IslandHost.CurrentHubTab);
             return;
+        }
+
+        // The detached open pill owns the collapse chevron; the closed pill must never keep it.
+        // It is not part of the content width, so a stale chevron sat in front of the cover and
+        // pushed the title out of the capsule (the title looked clipped at the pill edge).
+        if (IslandOpenChevron.Visibility != Visibility.Collapsed)
+        {
+            IslandOpenChevron.Visibility = Visibility.Collapsed;
         }
 
         ApplyIslandContentChrome(snap.Face);
@@ -1604,7 +1642,13 @@ public partial class TopBarWindow
             return false;
         }
 
+        // Now playing is capped, not fixed: the capsule hugs the cover + name and only grows to
+        // IslandNowPlayingTitleDip, so a short title gives a short pill with the pair centered and
+        // a long one ellipsizes at the cap. The other title faces keep their measured width.
+        bool capped = snap.Face == IslandPillFace.NowPlaying;
+
         bool sameLayout = snap.Title == _faceTitle
+            && capped == _faceCappedTitle
             && Math.Abs(_faceBar - ActualWidth) < 1
             && Math.Abs(_faceLeft - LeftCluster.ActualWidth) < 1
             && Math.Abs(_faceRight - StatusStrip.ActualWidth) < 1
@@ -1613,6 +1657,7 @@ public partial class TopBarWindow
         if (!sameLayout)
         {
             _faceTitle = snap.Title;
+            _faceCappedTitle = capped;
             _faceBar = ActualWidth;
             _faceLeft = LeftCluster.ActualWidth;
             _faceRight = StatusStrip.ActualWidth;
@@ -1621,12 +1666,19 @@ public partial class TopBarWindow
             IslandTitle.Text = snap.Title;
             IslandTitle.BeginAnimation(FrameworkElement.MaxWidthProperty, null);
             IslandTitle.MaxWidth = 1000;
+            // Measure the natural text first: a stale MaxWidth from the previous title would
+            // report the old cap instead of the new text. The slot carries a fit tolerance so the
+            // trimmer does not eat the last glyphs of a title that actually fits.
+            double measuredDip = IslandTitleMeasure.Dip(IslandTitle) + IslandTitleFitDip;
+            double desiredDip = capped
+                ? Math.Min(measuredDip, IslandNowPlayingTitleDip)
+                : measuredDip;
             _titleWidth = IslandPresence.TitleMaxWidth(
                 ActualWidth,
                 LeftCluster.ActualWidth + IslandContentInsetDip,
                 StatusStrip.ActualWidth + IslandContentInsetDip,
                 IslandTitleChromeDip + satelliteDip + IslandHoverDip,
-                IslandTitleMeasure.Dip(IslandTitle));
+                desiredDip);
         }
 
         if (_titleWidth <= 0)
@@ -1646,6 +1698,7 @@ public partial class TopBarWindow
     private void ShowIdleChrome(bool showLabel)
     {
         _faceTitle = string.Empty;
+        _faceCappedTitle = false;
         _titleWidth = 0;
         IslandTitle.BeginAnimation(FrameworkElement.MaxWidthProperty, null);
         IslandTitle.MaxWidth = 0;
