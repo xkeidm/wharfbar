@@ -192,6 +192,24 @@ public partial class TopBarWindow : Window
         ShowDesktopEdge.PreviewMouseLeftButtonUp += OnShowDesktopClick;
     }
 
+    /// <summary>
+    /// Re-measures a status slot whose text content changed.
+    ///
+    /// A <see cref="TextBlock"/> text change invalidates only the TextBlock's own measure. When that
+    /// change lands outside the slot's measure pass — the bar's startup sequence does this: the slot
+    /// is measured with its placeholder text while the window is still being placed, then the real
+    /// text arrives — WPF leaves the slot at the placeholder's cached <c>DesiredSize</c> while the
+    /// TextBlock renders at its new width. Measured on the clock slot: the <c>Border</c> stayed
+    /// 22 DIP (the width of its "--" placeholder) with a 78 DIP text inside, so the clock rendered
+    /// clipped under the notification bell. Invalidating the slot and the strip re-measures the slot
+    /// width and moves the later items back out of its way.
+    /// </summary>
+    private void InvalidateStatusSlot(FrameworkElement slot)
+    {
+        slot.InvalidateMeasure();
+        StatusStrip.InvalidateMeasure();
+    }
+
     private void OnShowDesktopClick(object sender, MouseButtonEventArgs e) =>
         ShowDesktopService.ClickFromUi();
 
@@ -1274,7 +1292,12 @@ public partial class TopBarWindow : Window
 
     private void ApplyStatus(StatusSnapshot snapshot)
     {
-        ClockText.Text = snapshot.ClockText;
+        if (!string.Equals(ClockText.Text, snapshot.ClockText, StringComparison.Ordinal))
+        {
+            ClockText.Text = snapshot.ClockText;
+            InvalidateStatusSlot(DateTimeButton);
+        }
+
         SetPlainToolTip(DateTimeButton, snapshot.ClockTooltip);
 
         NetworkGlyph.Text = snapshot.NetworkKind switch
@@ -1289,7 +1312,12 @@ public partial class TopBarWindow : Window
         _batteryPresent = snapshot.IsBatteryPresent;
         if (snapshot.IsBatteryPresent)
         {
-            BatteryText.Text = snapshot.BatteryText;
+            if (!string.Equals(BatteryText.Text, snapshot.BatteryText, StringComparison.Ordinal))
+            {
+                BatteryText.Text = snapshot.BatteryText;
+                InvalidateStatusSlot(BatteryGroup);
+            }
+
             SetPlainToolTip(BatteryGroup, snapshot.BatteryTooltip);
             BatteryGlyph.Text = ResolveBatteryGlyph(snapshot);
         }
@@ -1396,7 +1424,12 @@ public partial class TopBarWindow : Window
                 snapshot.TodaySeconds,
                 Strings.WharfBeing_HourShort,
                 Strings.WharfBeing_MinuteShort);
-            WharfBeingText.Text = duration;
+            if (!string.Equals(WharfBeingText.Text, duration, StringComparison.Ordinal))
+            {
+                WharfBeingText.Text = duration;
+                InvalidateStatusSlot(WharfBeingButton);
+            }
+
             SetPlainToolTip(WharfBeingButton, snapshot.IsStale
                 ? (snapshot.IsRunning
                     ? Strings.WharfBeing_Tooltip_Stale
